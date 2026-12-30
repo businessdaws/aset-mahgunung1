@@ -1,0 +1,6 @@
+{
+  "name": "Legenda Mah Gunung",
+  "description": "Game aksi petualangan 2.5D adaptasi legenda Desa Cimari, Ciamis. Lindungi kampung bersama Eyang Setia Tirta Wiguna menghadapi badak Jawa bercula satu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Legenda Mah Gunung</title>
+<meta name="claude:search" content="Prototipe game aksi petualangan dengan kamera miring. Pemain menghindari serudukan badak, memasang jebakan, dan menusuk dengan bambu kuning untuk melindungi kampung. Bernuansa malam, kontrol joystick sentuh.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1420;color-scheme:dark;font-family:system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+let W,H,U,P,R,houses,traps,village,state='menu',msg='',keys={},joy=null;
+function size(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);U=Math.min(W,H*.6)/400}
+addEventListener('resize',()=>{size();reset();state='menu'});
+function reset(){
+P={x:W*.5,y:H*.62,hp:100,st:100,dx:0,dy:-1,dash:0,cd:0,hurt:0};
+R={x:W*.7,y:H*.22,hp:100,mode:'aim',t:1.4,vx:0,vy:0,hit:false};
+houses=[[.14,.24],[.86,.34],[.13,.7],[.87,.76]].map(a=>({x:W*a[0],y:H*a[1],hp:2}));
+traps=[];village=100}
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function buttons(){const b=Math.max(U,.8);return[
+{n:'Tusuk',x:W-55*b,y:H-65*b,r:40*b},
+{n:'Hindar',x:W-135*b,y:H-55*b,r:30*b},
+{n:'Jebakan',x:W-60*b,y:H-155*b,r:30*b}]}
+function act(n){
+if(state!=='play')return;
+if(n==='Hindar'&&P.st>=30&&P.dash<=0){P.st-=30;P.dash=.22}
+if(n==='Jebakan'&&P.st>=40&&traps.length<2){P.st-=40;traps.push({x:P.x,y:P.y})}
+if(n==='Tusuk'&&P.cd<=0){P.cd=.5;if(dist(P,R)<80*U&&R.mode!=='charge'){R.hp-=R.mode==='stun'?15:8}}}
+cv.onpointerdown=e=>{
+if(state!=='play'){reset();state='play';return}
+const b=buttons().find(b=>Math.hypot(e.clientX-b.x,e.clientY-b.y)<b.r+8);
+if(b)act(b.n);else if(e.clientX<W*.6){joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};cv.setPointerCapture(e.pointerId)}};
+cv.onpointermove=e=>{if(joy&&e.pointerId===joy.id){const x=e.clientX-joy.x,y=e.clientY-joy.y,m=Math.max(Math.hypot(x,y),45);joy.dx=x/m;joy.dy=y/m}};
+cv.onpointerup=cv.onpointercancel=e=>{if(joy&&e.pointerId===joy.id)joy=null};
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;
+if(state!=='play'&&k==='enter'){reset();state='play'}
+if(k==='j')act('Tusuk');if(k==='k')act('Hindar');if(k==='l')act('Jebakan')});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+function update(dt){
+let x=(keys.d?1:0)-(keys.a?1:0)+(joy?joy.dx:0),y=(keys.s?1:0)-(keys.w?1:0)+(joy?joy.dy:0);
+const m=Math.hypot(x,y);if(m>.1){P.dx=x/Math.max(m,1);P.dy=y/Math.max(m,1)}
+const sp=P.dash>0?520*U:(m>.1?150*U:0);
+P.x=clamp(P.x+P.dx*sp*dt,20,W-20);P.y=clamp(P.y+P.dy*sp*dt,90,H-30);
+P.dash-=dt;P.cd-=dt;P.hurt-=dt;P.st=Math.min(100,P.st+18*dt);
+R.t-=dt;
+if(R.mode==='aim'){
+if(R.t>.35){const d=dist(P,R)||1;R.vx=(P.x-R.x)/d;R.vy=(P.y-R.y)/d}
+if(R.t<=0){R.mode='charge';R.t=1.3;R.hit=false}}
+else if(R.mode==='charge'){
+const s=(380+(100-R.hp)*2)*U;R.x+=R.vx*s*dt;R.y+=R.vy*s*dt;
+if(!R.hit&&P.dash<=0&&dist(P,R)<42*U){P.hp-=25;P.hurt=.4;R.hit=true}
+for(const h of houses)if(h.hp>0&&dist(h,R)<55*U){h.hp--;village-=13;R.mode='rest';R.t=1.6}
+const i=traps.findIndex(t=>dist(t,R)<40*U);
+if(i>=0){traps.splice(i,1);R.mode='stun';R.t=3;R.hp-=10}
+const out=R.x<35||R.x>W-35||R.y<100||R.y>H-40;
+R.x=clamp(R.x,35,W-35);R.y=clamp(R.y,100,H-40);
+if(R.mode==='charge'&&(out||R.t<=0)){R.mode='rest';R.t=1.2}}
+else if(R.t<=0){R.mode='aim';R.t=1.1}
+if(R.hp<=0){state='end';msg='Badak kelelahan. Kampung selamat!'}
+else if(P.hp<=0){state='end';msg='Eyang tumbang.'}
+else if(village<50){state='end';msg='Kampung rusak parah.'}}
+function ell(x,y,rx,ry,c){g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill()}
+function poly(c,p){g.fillStyle=c;g.beginPath();p.forEach((a,i)=>i?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1]));g.fill()}
+function text(s,x,y,z,c){g.fillStyle=c||'#f3d9a4';g.font=`600 ${z}px system-ui`;g.textAlign='center';g.fillText(s,x,y)}
+function at(o,f){g.save();g.translate(o.x,o.y);g.scale(U,U);f();g.restore()}
+function draw(){
+g.fillStyle='#17241f';g.fillRect(0,0,W,H);
+g.strokeStyle='#4a3a2a';g.lineCap='round';g.lineWidth=130*U;g.beginPath();g.moveTo(W*.65,0);g.bezierCurveTo(W*.8,H*.35,W*.2,H*.55,W*.45,H);g.stroke();
+for(let i=0;i<40;i++)ell((i*97)%W,(i*173)%H,5,3,'#24382a');
+for(const t of traps)at(t,()=>{g.strokeStyle='#ffcf6b';g.lineWidth=4;g.beginPath();g.moveTo(-18,-9);g.lineTo(18,9);g.moveTo(18,-9);g.lineTo(-18,9);g.stroke()});
+for(const h of houses)at(h,()=>{ell(0,22,52,14,'#0007');g.fillStyle=h.hp?'#4b3524':'#2a2019';g.fillRect(-32,-10,64,32);
+if(h.hp){poly(h.hp>1?'#8a6c3f':'#5d492f',[[-48,-6],[0,-48],[48,-6]]);g.fillStyle='#ffc766';g.fillRect(-6,2,12,14)}});
+if(R.mode==='aim'){g.strokeStyle='#ff504066';g.lineWidth=56*U;g.beginPath();g.moveTo(R.x,R.y);g.lineTo(R.x+R.vx*340*U,R.y+R.vy*340*U);g.stroke()}
+at(R,()=>{const f=R.vx<0?-1:1;ell(0,22,44,12,'#0008');g.scale(f,1);
+for(const l of[-26,-8,10,24]){g.fillStyle='#464a55';g.fillRect(l,2,11,22)}
+ell(-4,-6,40,25,'#666b78');ell(8,-12,22,22,'#737886');ell(33,-4,19,15,'#777c89');
+poly('#777c89',[[24,-14],[24,-32],[34,-18]]);poly('#e8d5ac',[[42,-10],[54,-32],[52,-4]]);ell(36,-8,2.5,2.5,'#ffb040')});
+if(R.mode==='stun')text('★ pusing ★',R.x,R.y-48*U,14);
+at(P,()=>{ell(0,18,18,7,'#0008');g.strokeStyle='#ffc766';g.lineWidth=2;g.beginPath();g.ellipse(0,18,24,10,0,0,7);g.stroke();
+if(P.hurt>0)g.globalAlpha=.5;
+poly('#242a3c',[[-12,18],[-9,-10],[9,-10],[12,18]]);ell(0,-19,10,10,'#b9825a');ell(0,-25,11,6,'#15151c');g.fillStyle='#ddd';g.fillRect(-6,-16,12,3);
+g.strokeStyle='#ffd83d';g.lineWidth=5;g.beginPath();g.moveTo(-P.dx*14,-P.dy*14);const r=P.cd>.3?48:30;g.lineTo(P.dx*r,P.dy*r);g.stroke()});
+[[P.hp,'#6fcf5f','Nyawa'],[P.st,'#f0b040','Stamina'],[village,'#5fb7d8','Kampung']].forEach((b,i)=>{
+g.fillStyle='#0009';g.fillRect(12,12+i*18,150,13);g.fillStyle=b[1];g.fillRect(12,12+i*18,1.5*Math.max(0,b[0]),13);g.textAlign='left';g.fillStyle='#fff';g.font='11px system-ui';g.fillText(b[2],168,23+i*18)});
+g.fillStyle='#0009';g.fillRect(W*.2,70,W*.6,8);g.fillStyle='#e0574a';g.fillRect(W*.2,70,W*.6*Math.max(0,R.hp)/100,8);text('Badak',W/2,92,12);
+for(const b of buttons()){ell(b.x,b.y,b.r,b.r,'#0009');g.strokeStyle='#e8c98a';g.lineWidth=2;g.stroke();text(b.n,b.x,b.y+4,12)}
+const j=joy||{x:75,y:H-85,dx:0,dy:0};ell(j.x,j.y,48,48,'#fff2');ell(j.x+j.dx*30,j.y+j.dy*30,22,22,'#fff5');
+if(state!=='play'){g.fillStyle='#070b12e6';g.fillRect(0,0,W,H);
+text('LEGENDA MAH GUNUNG',W/2,H*.3,Math.min(28,W/14),'#f2bd5c');
+text(state==='menu'?'Lindungi kampung dari badak':msg,W/2,H*.4,16);
+['Geser kiri layar untuk bergerak','Hindar saat garis merah muncul','Pasang jebakan di jalur badak','Dekati lalu Tusuk saat ia diam','Keyboard: WASD, J, K, L'].forEach((s,i)=>text(s,W/2,H*.5+i*24,13,'#c9d2e0'));
+text(state==='menu'?'Ketuk untuk mulai':'Ketuk untuk main lagi',W/2,H*.75,17)}}
+let last=performance.now();
+function loop(n){const dt=Math.min(.033,(n-last)/1000);last=n;if(state==='play')update(dt);draw();requestAnimationFrame(loop)}
+size();reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
