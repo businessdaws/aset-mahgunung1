@@ -1,0 +1,1528 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aset 3D Rumput — Hamparan & Rumpun Interaktif</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #17201b;
+      color: #f3f0ea;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    .glass-panel {
+      background: rgba(18, 26, 22, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(220, 232, 200, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+      color: #f3f0ea;
+    }
+    .light-ui .glass-panel {
+      background: rgba(246, 244, 236, 0.86);
+      border: 1px solid rgba(46, 56, 40, 0.16);
+      color: #21281d;
+      box-shadow: 0 10px 28px rgba(34, 44, 28, 0.14);
+    }
+
+    .subtle-text { color: rgba(232, 236, 224, 0.72); }
+    .light-ui .subtle-text { color: rgba(34, 44, 28, 0.64); }
+
+    .preset-btn {
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    }
+    .preset-btn.active {
+      background: #d8a657;
+      color: #1c1912;
+      font-weight: 600;
+      box-shadow: 0 2px 10px rgba(216, 166, 87, 0.35);
+    }
+    .light-ui .preset-btn.active {
+      background: #2f5b3a;
+      color: #f7f5ee;
+      box-shadow: 0 2px 10px rgba(47, 91, 58, 0.3);
+    }
+
+    .seg-btn {
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+    .seg-btn.active {
+      background: rgba(216, 166, 87, 0.22);
+      border-color: rgba(216, 166, 87, 0.75);
+      color: #f5d292;
+    }
+    .light-ui .seg-btn.active {
+      background: rgba(47, 91, 58, 0.16);
+      border-color: rgba(47, 91, 58, 0.7);
+      color: #204229;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(210, 224, 195, 0.26);
+      outline: none;
+    }
+    .light-ui input[type="range"] {
+      background: rgba(47, 70, 44, 0.2);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #e2b465;
+      border: 2px solid #18211b;
+      cursor: pointer;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.4);
+    }
+    .light-ui input[type="range"]::-webkit-slider-thumb {
+      background: #2f5b3a;
+      border-color: #f7f5ee;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #e2b465;
+      border: 2px solid #18211b;
+      cursor: pointer;
+    }
+
+    .drawer-scroll::-webkit-scrollbar { width: 4px; }
+    .drawer-scroll::-webkit-scrollbar-thumb {
+      background: rgba(210, 220, 195, 0.28);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Tampilan 3D aset rumput interaktif"></div>
+
+  <!-- Top Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel pointer-events-auto rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-full flex items-center justify-center border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 shrink-0" id="badge-icon">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21V9" />
+          <path d="M12 21C10 15 6 12 4 8" />
+          <path d="M12 21C14 14 18 11 20 6" />
+          <path d="M12 15C13.5 11 15 8 16 4" />
+          <path d="M12 16C10.5 12 9 9 8 5" />
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <div class="text-sm font-semibold tracking-tight whitespace-nowrap">Rumput 3D</div>
+        <div class="text-[11px] subtle-text hidden sm:block whitespace-nowrap" id="stats-label">6.500 helai · Instanced Shader</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-pause" title="Jeda / Putar Angin (Spasi)" aria-label="Jeda animasi angin"
+        class="glass-panel w-9 h-9 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition">
+        <svg id="icon-pause" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="5" width="4" height="14" rx="1"/>
+          <rect x="14" y="5" width="4" height="14" rx="1"/>
+        </svg>
+        <svg id="icon-play" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M7 5v14l11-7z"/>
+        </svg>
+      </button>
+
+      <button id="btn-reset" title="Reset Kamera (R)" aria-label="Reset kamera"
+        class="glass-panel w-9 h-9 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+
+      <button id="btn-toggle-panel" aria-expanded="false" aria-controls="control-panel"
+        class="glass-panel h-9 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-medium hover:opacity-90 active:scale-95 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+          <circle cx="9" cy="7" r="2" fill="currentColor" />
+          <circle cx="15" cy="12" r="2" fill="currentColor" />
+          <circle cx="10" cy="17" r="2" fill="currentColor" />
+        </svg>
+        <span>Kontrol</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Control Drawer -->
+  <aside id="control-panel"
+    class="glass-panel fixed top-14 right-3 z-20 w-[268px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-128px)] overflow-y-auto drawer-scroll rounded-2xl p-4 hidden transition-all">
+    <div class="space-y-4 text-xs">
+      <!-- Shape -->
+      <div>
+        <div class="text-[11px] font-medium subtle-text mb-1.5 uppercase tracking-wider">Bentuk Aset</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-shape="lingkar" class="seg-btn active rounded-lg border border-white/15 py-1.5 text-center font-medium">Lingkar</button>
+          <button data-shape="padang" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Padang</button>
+          <button data-shape="rumpun" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Rumpun</button>
+        </div>
+      </div>
+
+      <!-- Lighting -->
+      <div>
+        <div class="text-[11px] font-medium subtle-text mb-1.5 uppercase tracking-wider">Suasana Cahaya</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-light="siang" class="seg-btn active rounded-lg border border-white/15 py-1.5 text-center font-medium">Siang</button>
+          <button data-light="senja" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Senja</button>
+          <button data-light="malam" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Malam</button>
+        </div>
+      </div>
+
+      <!-- Sliders -->
+      <div class="space-y-3 pt-1 border-t border-white/10">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Kepadatan</span>
+            <span id="val-density" class="font-semibold tabular-nums">6.500</span>
+          </div>
+          <input id="slider-density" type="range" min="1500" max="14000" step="500" value="6500" />
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Tinggi Rumput</span>
+            <span id="val-height" class="font-semibold tabular-nums">1.00×</span>
+          </div>
+          <input id="slider-height" type="range" min="0.5" max="1.9" step="0.05" value="1.0" />
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Kecepatan Angin</span>
+            <span id="val-wind" class="font-semibold tabular-nums">1.00</span>
+          </div>
+          <input id="slider-wind" type="range" min="0" max="2.6" step="0.05" value="1.0" />
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Arah Angin</span>
+            <span id="val-angle" class="font-semibold tabular-nums">35°</span>
+          </div>
+          <input id="slider-angle" type="range" min="0" max="360" step="5" value="35" />
+        </div>
+      </div>
+
+      <!-- Toggles -->
+      <div class="space-y-2 pt-2 border-t border-white/10">
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Uji Injak (Bola Interaksi)</span>
+          <input id="toggle-trample" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" checked />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Bunga &amp; Ilalang</span>
+          <input id="toggle-flowers" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" checked />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Batu &amp; Tanah</span>
+          <input id="toggle-ground" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" checked />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Serbuk / Kunang-kunang</span>
+          <input id="toggle-motes" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" checked />
+        </label>
+      </div>
+
+      <!-- Tips -->
+      <div class="pt-2 border-t border-white/10 text-[11px] subtle-text leading-relaxed">
+        Geser untuk putar kamera, gulir/cubit untuk zoom. Tekan <span class="font-semibold text-white/90">Spasi</span> untuk jeda angin atau <span class="font-semibold text-white/90">R</span> untuk reset sudut.
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Preset Bar -->
+  <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-20px)]">
+    <div class="glass-panel rounded-full p-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar">
+      <button data-preset="lembah" class="preset-btn active px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Lembah</button>
+      <button data-preset="sawah" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Sawah</button>
+      <button data-preset="ilalang" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Ilalang</button>
+      <button data-preset="pagi" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Pagi</button>
+      <button data-preset="senja" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Senja</button>
+      <button data-preset="kering" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Kering</button>
+    </div>
+  </nav>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ---------------------------------------------------------------------------
+    // State & Biome Presets
+    // ---------------------------------------------------------------------------
+    const PRESETS = {
+      lembah: {
+        label: 'Lembah Bambu',
+        base: '#183318',
+        mid: '#3b7329',
+        tip: '#9bc456',
+        dry: '#8f9642',
+        soil: '#3c3022',
+        soilRim: '#261e15',
+        plume: '#efe7cc',
+        flowerType: 0, // tiny wild daisies/buds
+        bladeHeight: 0.72,
+        bladeWidth: 0.056,
+        bend: 0.48,
+        windSpeed: 1.0,
+        sunColor: '#fff2d0',
+        moteColor: '#e9f2a8'
+      },
+      sawah: {
+        label: 'Pematang Sawah',
+        base: '#1d3c13',
+        mid: '#4d8d24',
+        tip: '#b8de4e',
+        dry: '#9dc43d',
+        soil: '#403425',
+        soilRim: '#292118',
+        plume: '#e9e09e',
+        flowerType: 1,
+        bladeHeight: 0.92,
+        bladeWidth: 0.052,
+        bend: 0.62,
+        windSpeed: 1.35,
+        sunColor: '#fff6da',
+        moteColor: '#d9f59d'
+      },
+      ilalang: {
+        label: 'Padang Ilalang',
+        base: '#2b3a1c',
+        mid: '#687d34',
+        tip: '#c7c16a',
+        dry: '#d9be72',
+        soil: '#4c3e2c',
+        soilRim: '#30271b',
+        plume: '#f5f1e6',
+        flowerType: 2, // tall fluffy white alang-alang plumes
+        bladeHeight: 1.26,
+        bladeWidth: 0.05,
+        bend: 0.78,
+        windSpeed: 1.45,
+        sunColor: '#ffe7be',
+        moteColor: '#f7f3e4'
+      },
+      pagi: {
+        label: 'Embun Pagi',
+        base: '#142d23',
+        mid: '#2f6e52',
+        tip: '#8cd1a6',
+        dry: '#73b08e',
+        soil: '#2c2921',
+        soilRim: '#1e1c17',
+        plume: '#e7f5ee',
+        flowerType: 0,
+        bladeHeight: 0.68,
+        bladeWidth: 0.058,
+        bend: 0.42,
+        windSpeed: 0.65,
+        sunColor: '#e4f6ff',
+        moteColor: '#c9f3ff'
+      },
+      senja: {
+        label: 'Senja Hangat',
+        base: '#272c14',
+        mid: '#5c6b27',
+        tip: '#c9a645',
+        dry: '#c48335',
+        soil: '#3c2b1e',
+        soilRim: '#261b13',
+        plume: '#f6d9ab',
+        flowerType: 2,
+        bladeHeight: 0.88,
+        bladeWidth: 0.055,
+        bend: 0.56,
+        windSpeed: 0.95,
+        sunColor: '#ffbf76',
+        moteColor: '#ffd48a'
+      },
+      kering: {
+        label: 'Kemarau Kering',
+        base: '#3b3019',
+        mid: '#876f34',
+        tip: '#d9bc6b',
+        dry: '#b57b3c',
+        soil: '#5a422b',
+        soilRim: '#3a291a',
+        plume: '#efe2be',
+        flowerType: 2,
+        bladeHeight: 0.84,
+        bladeWidth: 0.048,
+        bend: 0.5,
+        windSpeed: 1.2,
+        sunColor: '#ffe0a8',
+        moteColor: '#efd099'
+      }
+    };
+
+    const LIGHT_MODES = {
+      siang: {
+        bg: '#1c2620',
+        fog: '#1c2620',
+        fogNear: 12,
+        fogFar: 32,
+        sunDir: [0.55, 0.72, 0.42],
+        sunColor: '#fff3d4',
+        skyTop: '#24352c',
+        skyHorizon: '#3c4d3e',
+        ambient: 0.44,
+        rimColor: '#98c7a3',
+        isLightUI: false
+      },
+      senja: {
+        bg: '#231b18',
+        fog: '#231b18',
+        fogNear: 11,
+        fogFar: 30,
+        sunDir: [-0.72, 0.30, -0.58],
+        sunColor: '#ffb162',
+        skyTop: '#29212a',
+        skyHorizon: '#634232',
+        ambient: 0.36,
+        rimColor: '#ffcf94',
+        isLightUI: false
+      },
+      malam: {
+        bg: '#0e1417',
+        fog: '#0e1417',
+        fogNear: 10,
+        fogFar: 28,
+        sunDir: [0.35, 0.78, -0.52],
+        sunColor: '#8eb8e0',
+        skyTop: '#0d141c',
+        skyHorizon: '#1c292b',
+        ambient: 0.24,
+        rimColor: '#69a79d',
+        isLightUI: false
+      }
+    };
+
+    const state = {
+      preset: 'lembah',
+      light: 'siang',
+      shape: 'lingkar', // 'lingkar' | 'padang' | 'rumpun'
+      density: 6500,
+      heightScale: 1.0,
+      windSpeed: 1.0,
+      windAngleDeg: 35,
+      trampleEnabled: true,
+      flowersEnabled: true,
+      groundEnabled: true,
+      motesEnabled: true,
+      paused: false
+    };
+
+    // ---------------------------------------------------------------------------
+    // Renderer, Scene, Camera
+    // ---------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(LIGHT_MODES.siang.bg);
+    scene.fog = new THREE.Fog(LIGHT_MODES.siang.fog, LIGHT_MODES.siang.fogNear, LIGHT_MODES.siang.fogFar);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    // Subtle atmospheric backdrop dome so lighting changes look cinematic
+    const skyGeo = new THREE.SphereGeometry(38, 24, 16);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uTop: { value: new THREE.Color(LIGHT_MODES.siang.skyTop) },
+        uHorizon: { value: new THREE.Color(LIGHT_MODES.siang.skyHorizon) },
+        uSunDir: { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
+        uSunColor: { value: new THREE.Color(LIGHT_MODES.siang.sunColor) }
+      },
+      vertexShader: `
+        varying vec3 vWorldDir;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldDir = normalize(position);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTop;
+        uniform vec3 uHorizon;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        varying vec3 vWorldDir;
+        void main() {
+          float h = clamp(vWorldDir.y * 0.9 + 0.12, 0.0, 1.0);
+          vec3 col = mix(uHorizon, uTop, smoothstep(0.0, 0.78, h));
+          float sunDot = max(dot(normalize(vWorldDir), normalize(uSunDir)), 0.0);
+          col += uSunColor * pow(sunDot, 16.0) * 0.24;
+          col += uSunColor * pow(sunDot, 120.0) * 0.45;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const skyDome = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(skyDome);
+
+    // Scene lights (for soil mound, pebbles, and trample sphere)
+    const hemiLight = new THREE.HemisphereLight('#c8e4d0', '#3a2e20', 0.75);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff3d4', 1.45);
+    sunLight.position.set(5.5, 7.2, 4.2);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 25;
+    sunLight.shadow.camera.left = -7;
+    sunLight.shadow.camera.right = 7;
+    sunLight.shadow.camera.top = 7;
+    sunLight.shadow.camera.bottom = -7;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight('#98c7a3', 0.45);
+    rimLight.position.set(-4.5, 3.0, -5.0);
+    scene.add(rimLight);
+
+    // ---------------------------------------------------------------------------
+    // Deterministic PRNG (clean repeatable distribution)
+    // ---------------------------------------------------------------------------
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // ---------------------------------------------------------------------------
+    // Ground Height Function (shared across grass, flowers, pebbles, trample)
+    // ---------------------------------------------------------------------------
+    function getTerrainHeight(x, z, shape) {
+      const r = Math.hypot(x, z);
+      const gentle = Math.sin(x * 0.75) * Math.cos(z * 0.65) * 0.14
+                   + Math.sin((x + z) * 1.1) * 0.05;
+      if (shape === 'lingkar') {
+        const dome = Math.max(0, 1.0 - (r / 3.9) * (r / 3.9)) * 0.24;
+        return dome + gentle * Math.max(0, 1.0 - r / 4.2);
+      } else if (shape === 'padang') {
+        return gentle * 1.15;
+      } else {
+        // rumpun: small raised earthy tuft mound
+        const dome = Math.max(0, 1.0 - (r / 1.45) * (r / 1.45)) * 0.18;
+        return dome + gentle * 0.25;
+      }
+    }
+
+    function getPatchRadius(shape) {
+      if (shape === 'lingkar') return 3.35;
+      if (shape === 'padang') return 5.2;
+      return 0.92;
+    }
+
+    // ---------------------------------------------------------------------------
+    // Shared GLSL Shader Uniforms
+    // ---------------------------------------------------------------------------
+    const sharedUniforms = {
+      uTime: { value: 0 },
+      uWindSpeed: { value: state.windSpeed },
+      uWindDir: { value: new THREE.Vector2(Math.cos(35 * Math.PI / 180), Math.sin(35 * Math.PI / 180)) },
+      uBaseColor: { value: new THREE.Color(PRESETS.lembah.base) },
+      uMidColor: { value: new THREE.Color(PRESETS.lembah.mid) },
+      uTipColor: { value: new THREE.Color(PRESETS.lembah.tip) },
+      uDryColor: { value: new THREE.Color(PRESETS.lembah.dry) },
+      uPlumeColor: { value: new THREE.Color(PRESETS.lembah.plume) },
+      uSunDir: { value: new THREE.Vector3(...LIGHT_MODES.siang.sunDir).normalize() },
+      uSunColor: { value: new THREE.Color(PRESETS.lembah.sunColor) },
+      uAmbient: { value: LIGHT_MODES.siang.ambient },
+      uHeightScale: { value: state.heightScale },
+      uBendStrength: { value: PRESETS.lembah.bend },
+      uTramplePos: { value: new THREE.Vector3(0, 0.35, 0) },
+      uTrampleRadius: { value: 0.72 },
+      uTrampleActive: { value: 1.0 },
+      uFogColor: { value: new THREE.Color(LIGHT_MODES.siang.fog) },
+      uFogNear: { value: LIGHT_MODES.siang.fogNear },
+      uFogFar: { value: LIGHT_MODES.siang.fogFar }
+    };
+
+    // ---------------------------------------------------------------------------
+    // Blade Base Geometry (curved 5-segment tapered ribbon with center ridge)
+    // ---------------------------------------------------------------------------
+    function createBladeGeometry() {
+      const segs = 5;
+      const positions = [];
+      const uvs = [];
+      const ridge = [];
+      const indices = [];
+
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        // Organic taper: slightly swells above root then tapers to crisp tip
+        const halfW = (1.0 - Math.pow(t, 1.45)) * 0.5;
+        if (i < segs) {
+          // 3 vertices per row: left edge, center ridge, right edge
+          positions.push(-halfW, t, 0.0);
+          positions.push(0.0, t, 0.032 * (1.0 - t * 0.6)); // center crease depth
+          positions.push(halfW, t, 0.0);
+
+          uvs.push(0.0, t, 0.5, t, 1.0, t);
+          ridge.push(-1.0, 0.0, 1.0);
+        } else {
+          // Single sharp tip vertex
+          positions.push(0.0, 1.0, 0.0);
+          uvs.push(0.5, 1.0);
+          ridge.push(0.0);
+        }
+      }
+
+      for (let i = 0; i < segs - 1; i++) {
+        const r0 = i * 3;
+        const r1 = (i + 1) * 3;
+        // Left strip
+        indices.push(r0, r0 + 1, r1);
+        indices.push(r0 + 1, r1 + 1, r1);
+        // Right strip
+        indices.push(r0 + 1, r0 + 2, r1 + 1);
+        indices.push(r0 + 2, r1 + 2, r1 + 1);
+      }
+      // Tip cap triangles
+      const lastRow = (segs - 1) * 3;
+      const tipIdx = segs * 3;
+      indices.push(lastRow, lastRow + 1, tipIdx);
+      indices.push(lastRow + 1, lastRow + 2, tipIdx);
+
+      const base = new THREE.InstancedBufferGeometry();
+      base.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      base.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      base.setAttribute('aRidge', new THREE.Float32BufferAttribute(ridge, 1));
+      base.setIndex(indices);
+      return base;
+    }
+
+    // ---------------------------------------------------------------------------
+    // Grass Shader Material (wind waves, trample physics, SSS glow, fog)
+    // ---------------------------------------------------------------------------
+    const grassMat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: sharedUniforms,
+      vertexShader: `
+        attribute vec3 aOffset;
+        attribute vec2 aScale;   // x: width, y: height
+        attribute float aRot;
+        attribute float aLean;
+        attribute float aTint;
+        attribute float aPhase;
+        attribute float aRidge;
+
+        uniform float uTime;
+        uniform float uWindSpeed;
+        uniform vec2 uWindDir;
+        uniform float uHeightScale;
+        uniform float uBendStrength;
+        uniform vec3 uTramplePos;
+        uniform float uTrampleRadius;
+        uniform float uTrampleActive;
+
+        varying float vH;
+        varying float vTint;
+        varying float vRidge;
+        varying float vGust;
+        varying float vAO;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+
+        void main() {
+          float h = uv.y;
+          vH = h;
+          vTint = aTint;
+          vRidge = aRidge;
+
+          // Local scaled vertex
+          vec3 p = position;
+          p.x *= aScale.x;
+          p.y *= aScale.y * uHeightScale;
+          p.z *= aScale.x * 1.4;
+
+          // Natural parabolic droop
+          float droop = h * h * aLean * uBendStrength * aScale.y * uHeightScale;
+          p.z += droop * 0.68;
+          p.y -= droop * 0.22;
+
+          // Rotate around Y axis
+          float c = cos(aRot);
+          float s = sin(aRot);
+          vec3 rotated = vec3(
+            p.x * c + p.z * s,
+            p.y,
+            -p.x * s + p.z * c
+          );
+
+          // Approximate surface normal with ridge tilt so light catches each blade
+          vec3 nLocal = normalize(vec3(aRidge * 0.55, 0.22 + h * 0.25, 0.85));
+          vec3 nWorld = normalize(vec3(
+            nLocal.x * c + nLocal.z * s,
+            nLocal.y,
+            -nLocal.x * s + nLocal.z * c
+          ));
+
+          // Layered traveling wind wave
+          float windCoord = dot(aOffset.xz, uWindDir);
+          float gustWave = sin(windCoord * 0.72 - uTime * (1.2 + uWindSpeed * 1.05)) * 0.5 + 0.5;
+          float gustRipple = sin(windCoord * 1.9 - uTime * (2.6 + uWindSpeed * 1.65) + aPhase) * 0.5;
+          float flutter = sin(uTime * 3.8 + aPhase * 3.1) * 0.08 * uWindSpeed;
+          float bendFactor = h * h;
+          float windPush = (gustWave * 0.55 + 0.16 + gustRipple * 0.28 + flutter) * uWindSpeed * uBendStrength * aScale.y * uHeightScale;
+
+          rotated.x += uWindDir.x * windPush * bendFactor;
+          rotated.z += uWindDir.y * windPush * bendFactor;
+          rotated.y -= abs(windPush) * 0.28 * bendFactor;
+
+          vGust = gustWave;
+
+          vec3 worldPos = rotated + aOffset;
+
+          // Interactive trample bending away from sphere
+          if (uTrampleActive > 0.5) {
+            vec2 toBlade = worldPos.xz - uTramplePos.xz;
+            float dist = length(toBlade);
+            float influence = smoothstep(uTrampleRadius * 1.15, 0.05, dist);
+            if (influence > 0.001) {
+              vec2 pushDir = dist > 0.001 ? toBlade / dist : vec2(1.0, 0.0);
+              float pushAmt = influence * h * 0.72;
+              worldPos.xz += pushDir * pushAmt;
+              worldPos.y -= influence * h * 0.52 * aScale.y * uHeightScale;
+            }
+          }
+
+          vAO = mix(0.42, 1.0, smoothstep(0.0, 0.65, h));
+          vNormalW = nWorld;
+          vWorldPos = worldPos;
+
+          gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uBaseColor;
+        uniform vec3 uMidColor;
+        uniform vec3 uTipColor;
+        uniform vec3 uDryColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform float uAmbient;
+        uniform vec3 uFogColor;
+        uniform float uFogNear;
+        uniform float uFogFar;
+
+        varying float vH;
+        varying float vTint;
+        varying float vRidge;
+        varying float vGust;
+        varying float vAO;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+
+        void main() {
+          // Vertical blade color gradient with organic dry-blade variation
+          vec3 col = mix(uBaseColor, uMidColor, smoothstep(0.0, 0.52, vH));
+          col = mix(col, uTipColor, smoothstep(0.48, 1.0, vH));
+          float dryMix = smoothstep(0.68, 1.0, vTint) * (0.35 + vH * 0.65);
+          col = mix(col, uDryColor, dryMix * 0.72);
+
+          // Center crease contrast
+          float crease = 1.0 - abs(vRidge) * 0.14;
+          col *= crease;
+
+          // Lighting
+          vec3 N = normalize(vNormalW);
+          if (!gl_FrontFacing) N = -N;
+          vec3 L = normalize(uSunDir);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+
+          float ndl = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
+          float diffuse = mix(uAmbient, 1.0, ndl);
+
+          // Warm backlit subsurface translucency
+          float backLight = pow(clamp(dot(V, -L), 0.0, 1.0), 3.0);
+          vec3 sss = uSunColor * backLight * vH * 0.42;
+
+          // Subtle specular sheen along gust peaks
+          vec3 H = normalize(L + V);
+          float spec = pow(max(dot(N, H), 0.0), 22.0) * 0.16 * vH;
+
+          // Gust highlight shimmer
+          float gustHighlight = vGust * vH * 0.12;
+
+          vec3 finalCol = col * diffuse * vAO + sss + uSunColor * (spec + gustHighlight * 0.5);
+
+          // Distance fog
+          float dist = length(cameraPosition - vWorldPos);
+          float fogFactor = smoothstep(uFogNear, uFogFar, dist);
+          finalCol = mix(finalCol, uFogColor, fogFactor);
+
+          gl_FragColor = vec4(finalCol, 1.0);
+        }
+      `
+    });
+
+    // ---------------------------------------------------------------------------
+    // Plume / Wildflower Instanced Shader Material (follows identical wind wave!)
+    // ---------------------------------------------------------------------------
+    function createPlumeGeometry() {
+      // Soft cross-card puff/plume made of 2 intersecting tapered planes
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      const planes = [
+        [[-0.08, 0.0, 0], [0.08, 0.0, 0], [0.04, 0.28, 0], [-0.04, 0.28, 0]],
+        [[0, 0.0, -0.08], [0, 0.0, 0.08], [0, 0.28, 0.04], [0, 0.28, -0.04]]
+      ];
+      let offset = 0;
+      for (const quad of planes) {
+        for (const v of quad) positions.push(v[0], v[1], v[2]);
+        uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+        indices.push(offset, offset + 1, offset + 2, offset, offset + 2, offset + 3);
+        offset += 4;
+      }
+
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      return geo;
+    }
+
+    const plumeMat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      uniforms: sharedUniforms,
+      vertexShader: `
+        attribute vec3 aOffset;
+        attribute vec2 aScale;
+        attribute float aRot;
+        attribute float aLean;
+        attribute float aPhase;
+
+        uniform float uTime;
+        uniform float uWindSpeed;
+        uniform vec2 uWindDir;
+        uniform float uHeightScale;
+        uniform float uBendStrength;
+        uniform vec3 uTramplePos;
+        uniform float uTrampleRadius;
+        uniform float uTrampleActive;
+
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+
+        void main() {
+          vUv = uv;
+          float tipH = aScale.y * uHeightScale;
+          float droop = aLean * uBendStrength * tipH;
+
+          // Anchor bottom of plume at blade tip (h = 1.0)
+          float windCoord = dot(aOffset.xz, uWindDir);
+          float gustWave = sin(windCoord * 0.72 - uTime * (1.2 + uWindSpeed * 1.05)) * 0.5 + 0.5;
+          float gustRipple = sin(windCoord * 1.9 - uTime * (2.6 + uWindSpeed * 1.65) + aPhase) * 0.5;
+          float windPush = (gustWave * 0.55 + 0.16 + gustRipple * 0.28) * uWindSpeed * uBendStrength * tipH;
+
+          float c = cos(aRot);
+          float s = sin(aRot);
+          vec3 stemTip = aOffset + vec3(
+            (droop * 0.68) * s + uWindDir.x * windPush,
+            tipH - droop * 0.22 - abs(windPush) * 0.28,
+            (droop * 0.68) * c + uWindDir.y * windPush
+          );
+
+          if (uTrampleActive > 0.5) {
+            vec2 toBlade = stemTip.xz - uTramplePos.xz;
+            float dist = length(toBlade);
+            float influence = smoothstep(uTrampleRadius * 1.15, 0.05, dist);
+            if (influence > 0.001) {
+              vec2 pushDir = dist > 0.001 ? toBlade / dist : vec2(1.0, 0.0);
+              stemTip.xz += pushDir * influence * 0.72;
+              stemTip.y -= influence * 0.52 * tipH;
+            }
+          }
+
+          vec3 local = position * vec3(aScale.x, aScale.x, aScale.x);
+          vec3 rotated = vec3(
+            local.x * c + local.z * s,
+            local.y,
+            -local.x * s + local.z * c
+          );
+          // Lean plume slightly with wind
+          rotated.x += uWindDir.x * windPush * 0.22 * uv.y;
+          rotated.z += uWindDir.y * windPush * 0.22 * uv.y;
+
+          vec3 worldPos = stemTip + rotated;
+          vWorldPos = worldPos;
+          gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uPlumeColor;
+        uniform vec3 uSunColor;
+        uniform vec3 uSunDir;
+        uniform vec3 uFogColor;
+        uniform float uFogNear;
+        uniform float uFogFar;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+
+        void main() {
+          float dx = abs(vUv.x - 0.5) * 2.0;
+          float feather = smoothstep(1.0, 0.15, dx) * smoothstep(0.0, 0.2, vUv.y) * smoothstep(1.0, 0.35, vUv.y);
+          float alpha = feather * 0.92;
+          if (alpha < 0.08) discard;
+
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float backLight = pow(clamp(dot(V, -normalize(uSunDir)), 0.0, 1.0), 2.5);
+          vec3 col = uPlumeColor * (0.82 + 0.18 * vUv.y) + uSunColor * backLight * 0.36;
+
+          float dist = length(cameraPosition - vWorldPos);
+          float fogFactor = smoothstep(uFogNear, uFogFar, dist);
+          col = mix(col, uFogColor, fogFactor);
+
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+
+    // ---------------------------------------------------------------------------
+    // Scene Groups & Builders
+    // ---------------------------------------------------------------------------
+    let grassMesh = null;
+    let plumeMesh = null;
+    let groundGroup = new THREE.Group();
+    scene.add(groundGroup);
+
+    // Interactive trample sphere (styled like a clean stone/moss orb)
+    const trampleOrbGeo = new THREE.SphereGeometry(0.32, 24, 18);
+    const trampleOrbMat = new THREE.MeshStandardMaterial({
+      color: '#d8b46d',
+      roughness: 0.42,
+      metalness: 0.18,
+      emissive: '#3d2c10',
+      emissiveIntensity: 0.22
+    });
+    const trampleOrb = new THREE.Mesh(trampleOrbGeo, trampleOrbMat);
+    trampleOrb.castShadow = true;
+    trampleOrb.receiveShadow = true;
+    scene.add(trampleOrb);
+
+    // Floating pollen / firefly motes
+    const moteCount = 90;
+    const moteGeo = new THREE.BufferGeometry();
+    const motePos = new Float32Array(moteCount * 3);
+    const moteSeed = new Float32Array(moteCount);
+    const moteRng = mulberry32(8821);
+    for (let i = 0; i < moteCount; i++) {
+      const ang = moteRng() * Math.PI * 2;
+      const rad = Math.sqrt(moteRng()) * 4.4;
+      motePos[i * 3] = Math.cos(ang) * rad;
+      motePos[i * 3 + 1] = 0.35 + moteRng() * 2.1;
+      motePos[i * 3 + 2] = Math.sin(ang) * rad;
+      moteSeed[i] = moteRng() * Math.PI * 2;
+    }
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+    const moteMat = new THREE.PointsMaterial({
+      color: PRESETS.lembah.moteColor,
+      size: 0.055,
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false
+    });
+    const motesPoints = new THREE.Points(moteGeo, moteMat);
+    scene.add(motesPoints);
+
+    // Ground & Pebbles builder
+    function buildGround() {
+      while (groundGroup.children.length > 0) {
+        const ch = groundGroup.children.pop();
+        if (ch.geometry) ch.geometry.dispose();
+        if (ch.material) ch.material.dispose();
+      }
+
+      const preset = PRESETS[state.preset];
+      const shape = state.shape;
+      const rng = mulberry32(4217);
+
+      if (shape === 'lingkar' || shape === 'rumpun') {
+        const radius = shape === 'lingkar' ? 3.7 : 1.25;
+        const depth = shape === 'lingkar' ? 0.52 : 0.34;
+        const radialSegs = shape === 'lingkar' ? 56 : 36;
+        const ringSegs = 12;
+
+        // Top mossy terrain disc
+        const topGeo = new THREE.CylinderGeometry(radius, radius * 0.96, 0.06, radialSegs, ringSegs, false);
+        const pos = topGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const z = pos.getZ(i);
+          const h = getTerrainHeight(x, z, shape);
+          if (y > 0) {
+            pos.setY(i, h);
+          } else {
+            pos.setY(i, h - depth);
+          }
+        }
+        topGeo.computeVertexNormals();
+
+        const topMat = new THREE.MeshStandardMaterial({
+          color: preset.soil,
+          roughness: 0.94,
+          metalness: 0.02
+        });
+        const mound = new THREE.Mesh(topGeo, topMat);
+        mound.receiveShadow = true;
+        mound.castShadow = true;
+        groundGroup.add(mound);
+
+        // Dark earthy base rim skirt
+        const rimGeo = new THREE.CylinderGeometry(radius * 0.96, radius * 0.88, 0.14, radialSegs);
+        const rimMat = new THREE.MeshStandardMaterial({
+          color: preset.soilRim,
+          roughness: 0.96,
+          metalness: 0.02
+        });
+        const rim = new THREE.Mesh(rimGeo, rimMat);
+        rim.position.y = -depth - 0.06;
+        rim.receiveShadow = true;
+        groundGroup.add(rim);
+      } else {
+        // Wide meadow plane
+        const planeGeo = new THREE.PlaneGeometry(14, 14, 48, 48);
+        planeGeo.rotateX(-Math.PI / 2);
+        const pos = planeGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          pos.setY(i, getTerrainHeight(x, z, shape));
+        }
+        planeGeo.computeVertexNormals();
+        const planeMat = new THREE.MeshStandardMaterial({
+          color: preset.soil,
+          roughness: 0.95,
+          metalness: 0.02
+        });
+        const plane = new THREE.Mesh(planeGeo, planeMat);
+        plane.receiveShadow = true;
+        groundGroup.add(plane);
+      }
+
+      // Scattered pebbles/rocks grounded on terrain
+      const rockCount = shape === 'padang' ? 28 : (shape === 'lingkar' ? 18 : 7);
+      const maxR = getPatchRadius(shape) * 0.95;
+      const rockMat = new THREE.MeshStandardMaterial({
+        color: '#6e6a60',
+        roughness: 0.88,
+        metalness: 0.04,
+        flatShading: true
+      });
+      for (let i = 0; i < rockCount; i++) {
+        const ang = rng() * Math.PI * 2;
+        const rad = Math.sqrt(rng()) * maxR;
+        const x = Math.cos(ang) * rad;
+        const z = Math.sin(ang) * rad;
+        const y = getTerrainHeight(x, z, shape);
+        const s = 0.07 + rng() * 0.14;
+        const rGeo = new THREE.DodecahedronGeometry(s, 0);
+        const rock = new THREE.Mesh(rGeo, rockMat);
+        rock.scale.set(1.0 + rng() * 0.4, 0.48 + rng() * 0.25, 0.9 + rng() * 0.4);
+        rock.position.set(x, y + s * 0.18, z);
+        rock.rotation.set(rng() * 0.4, rng() * Math.PI * 2, rng() * 0.4);
+        rock.castShadow = true;
+        rock.receiveShadow = true;
+        groundGroup.add(rock);
+      }
+
+      groundGroup.visible = state.groundEnabled;
+    }
+
+    // Grass & Plumes builder
+    function buildGrass() {
+      if (grassMesh) {
+        scene.remove(grassMesh);
+        grassMesh.geometry.dispose();
+        grassMesh = null;
+      }
+      if (plumeMesh) {
+        scene.remove(plumeMesh);
+        plumeMesh.geometry.dispose();
+        plumeMesh = null;
+      }
+
+      const preset = PRESETS[state.preset];
+      const count = state.density;
+      const shape = state.shape;
+      const rng = mulberry32(2026);
+      const maxR = getPatchRadius(shape);
+
+      const bladeGeo = createBladeGeometry();
+      bladeGeo.instanceCount = count;
+
+      const offsets = new Float32Array(count * 3);
+      const scales = new Float32Array(count * 2);
+      const rots = new Float32Array(count);
+      const leans = new Float32Array(count);
+      const tints = new Float32Array(count);
+      const phases = new Float32Array(count);
+
+      const plumeCandidates = [];
+
+      for (let i = 0; i < count; i++) {
+        let x, z;
+        if (shape === 'padang') {
+          x = (rng() * 2 - 1) * maxR;
+          z = (rng() * 2 - 1) * maxR;
+        } else {
+          // Slightly denser toward inner clumps for natural silhouette
+          const ang = rng() * Math.PI * 2;
+          const rNorm = Math.pow(rng(), shape === 'rumpun' ? 0.68 : 0.54);
+          const rad = rNorm * maxR;
+          x = Math.cos(ang) * rad;
+          z = Math.sin(ang) * rad;
+        }
+
+        const y = getTerrainHeight(x, z, shape) - 0.025;
+        const distRatio = shape === 'padang'
+          ? Math.min(1, Math.max(Math.abs(x), Math.abs(z)) / maxR)
+          : Math.min(1, Math.hypot(x, z) / maxR);
+        const edgeFade = shape === 'rumpun'
+          ? (1.0 - Math.pow(distRatio, 1.8) * 0.42)
+          : (1.0 - Math.pow(distRatio, 2.8) * 0.35);
+
+        const hVar = (0.58 + rng() * 0.72) * preset.bladeHeight * edgeFade;
+        const wVar = (0.78 + rng() * 0.46) * preset.bladeWidth;
+        const rot = rng() * Math.PI * 2;
+        const lean = 0.25 + rng() * 0.75;
+        const tint = rng();
+        const phase = rng() * Math.PI * 2;
+
+        offsets[i * 3] = x;
+        offsets[i * 3 + 1] = y;
+        offsets[i * 3 + 2] = z;
+        scales[i * 2] = wVar;
+        scales[i * 2 + 1] = hVar;
+        rots[i] = rot;
+        leans[i] = lean;
+        tints[i] = tint;
+        phases[i] = phase;
+
+        // Collect a subset of tall blades to carry ilalang plumes or tiny blossoms
+        const plumeChance = preset.flowerType === 2 ? 0.055 : 0.022;
+        if (rng() < plumeChance && hVar > preset.bladeHeight * 0.68 && plumeCandidates.length < 480) {
+          plumeCandidates.push({
+            x, y, z,
+            w: preset.flowerType === 2 ? (0.78 + rng() * 0.52) : (0.48 + rng() * 0.32),
+            h: hVar,
+            rot, lean, phase
+          });
+        }
+      }
+
+      bladeGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+      bladeGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(scales, 2));
+      bladeGeo.setAttribute('aRot', new THREE.InstancedBufferAttribute(rots, 1));
+      bladeGeo.setAttribute('aLean', new THREE.InstancedBufferAttribute(leans, 1));
+      bladeGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tints, 1));
+      bladeGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+
+      grassMesh = new THREE.Mesh(bladeGeo, grassMat);
+      grassMesh.frustumCulled = false;
+      scene.add(grassMesh);
+
+      // Build plumes/flowers anchored to exact blade tips
+      if (plumeCandidates.length > 0) {
+        const pCount = plumeCandidates.length;
+        const pGeo = createPlumeGeometry();
+        pGeo.instanceCount = pCount;
+        const pOff = new Float32Array(pCount * 3);
+        const pScl = new Float32Array(pCount * 2);
+        const pRot = new Float32Array(pCount);
+        const pLean = new Float32Array(pCount);
+        const pPhase = new Float32Array(pCount);
+
+        for (let i = 0; i < pCount; i++) {
+          const c = plumeCandidates[i];
+          pOff[i * 3] = c.x;
+          pOff[i * 3 + 1] = c.y;
+          pOff[i * 3 + 2] = c.z;
+          pScl[i * 2] = c.w;
+          pScl[i * 2 + 1] = c.h;
+          pRot[i] = c.rot;
+          pLean[i] = c.lean;
+          pPhase[i] = c.phase;
+        }
+
+        pGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(pOff, 3));
+        pGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(pScl, 2));
+        pGeo.setAttribute('aRot', new THREE.InstancedBufferAttribute(pRot, 1));
+        pGeo.setAttribute('aLean', new THREE.InstancedBufferAttribute(pLean, 1));
+        pGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(pPhase, 1));
+
+        plumeMesh = new THREE.Mesh(pGeo, plumeMat);
+        plumeMesh.frustumCulled = false;
+        plumeMesh.visible = state.flowersEnabled;
+        scene.add(plumeMesh);
+      }
+
+      updateStatsLabel();
+    }
+
+    function applyPreset(name) {
+      if (!PRESETS[name]) return;
+      state.preset = name;
+      const p = PRESETS[name];
+      sharedUniforms.uBaseColor.value.set(p.base);
+      sharedUniforms.uMidColor.value.set(p.mid);
+      sharedUniforms.uTipColor.value.set(p.tip);
+      sharedUniforms.uDryColor.value.set(p.dry);
+      sharedUniforms.uPlumeColor.value.set(p.plume);
+      sharedUniforms.uBendStrength.value = p.bend;
+      state.windSpeed = p.windSpeed;
+      sharedUniforms.uWindSpeed.value = p.windSpeed;
+      moteMat.color.set(p.moteColor);
+
+      document.getElementById('slider-wind').value = p.windSpeed;
+      document.getElementById('val-wind').textContent = p.windSpeed.toFixed(2);
+
+      document.querySelectorAll('[data-preset]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.preset === name);
+      });
+
+      buildGround();
+      buildGrass();
+    }
+
+    function applyLightMode(mode) {
+      if (!LIGHT_MODES[mode]) return;
+      state.light = mode;
+      const m = LIGHT_MODES[mode];
+
+      scene.background.set(m.bg);
+      scene.fog.color.set(m.fog);
+      scene.fog.near = m.fogNear;
+      scene.fog.far = m.fogFar;
+
+      sharedUniforms.uFogColor.value.set(m.fog);
+      sharedUniforms.uFogNear.value = m.fogNear;
+      sharedUniforms.uFogFar.value = m.fogFar;
+      sharedUniforms.uSunDir.value.set(...m.sunDir).normalize();
+      sharedUniforms.uSunColor.value.set(m.sunColor);
+      sharedUniforms.uAmbient.value = m.ambient;
+
+      skyMat.uniforms.uTop.value.set(m.skyTop);
+      skyMat.uniforms.uHorizon.value.set(m.skyHorizon);
+      skyMat.uniforms.uSunDir.value.set(...m.sunDir).normalize();
+      skyMat.uniforms.uSunColor.value.set(m.sunColor);
+
+      sunLight.color.set(m.sunColor);
+      sunLight.position.set(m.sunDir[0] * 10, m.sunDir[1] * 10, m.sunDir[2] * 10);
+      sunLight.intensity = mode === 'malam' ? 0.85 : (mode === 'senja' ? 1.55 : 1.45);
+      rimLight.color.set(m.rimColor);
+      hemiLight.intensity = mode === 'malam' ? 0.35 : 0.72;
+
+      document.body.classList.toggle('light-ui', !!m.isLightUI);
+      document.querySelectorAll('[data-light]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.light === mode);
+      });
+    }
+
+    function updateStatsLabel() {
+      const formatted = state.density.toLocaleString('id-ID');
+      document.getElementById('stats-label').textContent = `${formatted} helai · ${PRESETS[state.preset].label}`;
+    }
+
+    // ---------------------------------------------------------------------------
+    // Smooth Custom Orbit Camera (Mouse + Touch + Pinch Zoom)
+    // ---------------------------------------------------------------------------
+    const camState = {
+      theta: 0.72,
+      phi: 1.08,
+      radius: 6.4,
+      targetTheta: 0.72,
+      targetPhi: 1.08,
+      targetRadius: 6.4,
+      lookY: 0.45
+    };
+
+    function resetCamera() {
+      if (state.shape === 'rumpun') {
+        camState.targetTheta = 0.65;
+        camState.targetPhi = 1.12;
+        camState.targetRadius = 3.2;
+        camState.lookY = 0.38;
+      } else if (state.shape === 'padang') {
+        camState.targetTheta = 0.78;
+        camState.targetPhi = 1.04;
+        camState.targetRadius = 8.4;
+        camState.lookY = 0.45;
+      } else {
+        camState.targetTheta = 0.72;
+        camState.targetPhi = 1.08;
+        camState.targetRadius = 6.4;
+        camState.lookY = 0.45;
+      }
+    }
+
+    let isDragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let pinchDist = 0;
+
+    container.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      camState.targetTheta -= dx * 0.0068;
+      camState.targetPhi = Math.max(0.28, Math.min(1.48, camState.targetPhi - dy * 0.0062));
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.targetRadius = Math.max(2.0, Math.min(16.0, camState.targetRadius + e.deltaY * 0.0045));
+    }, { passive: false });
+
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        isDragging = false;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchDist = Math.hypot(dx, dy);
+      }
+    }, { passive: true });
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchDist > 0) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        camState.targetRadius = Math.max(2.0, Math.min(16.0, camState.targetRadius - (dist - pinchDist) * 0.015));
+        pinchDist = dist;
+      }
+    }, { passive: true });
+    container.addEventListener('touchend', () => { pinchDist = 0; });
+
+    container.addEventListener('dblclick', resetCamera);
+
+    // ---------------------------------------------------------------------------
+    // UI Wiring
+    // ---------------------------------------------------------------------------
+    const panel = document.getElementById('control-panel');
+    const togglePanelBtn = document.getElementById('btn-toggle-panel');
+    togglePanelBtn.addEventListener('click', () => {
+      const willOpen = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden');
+      togglePanelBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    function setPaused(val) {
+      state.paused = val;
+      document.getElementById('icon-pause').classList.toggle('hidden', val);
+      document.getElementById('icon-play').classList.toggle('hidden', !val);
+    }
+    document.getElementById('btn-pause').addEventListener('click', () => setPaused(!state.paused));
+    document.getElementById('btn-reset').addEventListener('click', resetCamera);
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+    });
+
+    document.querySelectorAll('[data-shape]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.shape = btn.dataset.shape;
+        document.querySelectorAll('[data-shape]').forEach(b => b.classList.toggle('active', b === btn));
+        buildGround();
+        buildGrass();
+        resetCamera();
+      });
+    });
+
+    document.querySelectorAll('[data-light]').forEach(btn => {
+      btn.addEventListener('click', () => applyLightMode(btn.dataset.light));
+    });
+
+    document.getElementById('slider-density').addEventListener('input', (e) => {
+      state.density = parseInt(e.target.value, 10);
+      document.getElementById('val-density').textContent = state.density.toLocaleString('id-ID');
+    });
+    document.getElementById('slider-density').addEventListener('change', buildGrass);
+
+    document.getElementById('slider-height').addEventListener('input', (e) => {
+      state.heightScale = parseFloat(e.target.value);
+      sharedUniforms.uHeightScale.value = state.heightScale;
+      document.getElementById('val-height').textContent = state.heightScale.toFixed(2) + '×';
+    });
+
+    document.getElementById('slider-wind').addEventListener('input', (e) => {
+      state.windSpeed = parseFloat(e.target.value);
+      sharedUniforms.uWindSpeed.value = state.windSpeed;
+      document.getElementById('val-wind').textContent = state.windSpeed.toFixed(2);
+    });
+
+    document.getElementById('slider-angle').addEventListener('input', (e) => {
+      state.windAngleDeg = parseInt(e.target.value, 10);
+      const rad = state.windAngleDeg * Math.PI / 180;
+      sharedUniforms.uWindDir.value.set(Math.cos(rad), Math.sin(rad));
+      document.getElementById('val-angle').textContent = state.windAngleDeg + '°';
+    });
+
+    document.getElementById('toggle-trample').addEventListener('change', (e) => {
+      state.trampleEnabled = e.target.checked;
+      sharedUniforms.uTrampleActive.value = state.trampleEnabled ? 1.0 : 0.0;
+      trampleOrb.visible = state.trampleEnabled;
+    });
+
+    document.getElementById('toggle-flowers').addEventListener('change', (e) => {
+      state.flowersEnabled = e.target.checked;
+      if (plumeMesh) plumeMesh.visible = state.flowersEnabled;
+    });
+
+    document.getElementById('toggle-ground').addEventListener('change', (e) => {
+      state.groundEnabled = e.target.checked;
+      groundGroup.visible = state.groundEnabled;
+    });
+
+    document.getElementById('toggle-motes').addEventListener('change', (e) => {
+      state.motesEnabled = e.target.checked;
+      motesPoints.visible = state.motesEnabled;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setPaused(!state.paused);
+      } else if (e.key === 'r' || e.key === 'R') {
+        resetCamera();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ---------------------------------------------------------------------------
+    // Initial Build & Animation Loop
+    // ---------------------------------------------------------------------------
+    buildGround();
+    buildGrass();
+    applyLightMode('siang');
+    resetCamera();
+
+    let simTime = 0;
+    let lastNow = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+
+      if (!state.paused) {
+        simTime += dt;
+        sharedUniforms.uTime.value = simTime;
+
+        // Orbiting trample sphere to showcase live blade bending
+        const orbitR = state.shape === 'rumpun' ? 0.52 : (state.shape === 'padang' ? 2.4 : 1.75);
+        const tx = Math.cos(simTime * 0.62) * orbitR;
+        const tz = Math.sin(simTime * 0.48) * orbitR * 0.86;
+        const ty = getTerrainHeight(tx, tz, state.shape) + 0.30;
+        trampleOrb.position.set(tx, ty, tz);
+        sharedUniforms.uTramplePos.value.set(tx, ty, tz);
+
+        // Drift pollen/firefly motes softly along wind vector
+        if (state.motesEnabled) {
+          const pArr = moteGeo.attributes.position.array;
+          const wx = sharedUniforms.uWindDir.value.x * state.windSpeed * 0.45 * dt;
+          const wz = sharedUniforms.uWindDir.value.y * state.windSpeed * 0.45 * dt;
+          for (let i = 0; i < moteCount; i++) {
+            let mx = pArr[i * 3] + wx;
+            let my = pArr[i * 3 + 1] + Math.sin(simTime * 1.1 + moteSeed[i]) * 0.14 * dt;
+            let mz = pArr[i * 3 + 2] + wz;
+            if (mx > 4.5) mx = -4.5;
+            if (mx < -4.5) mx = 4.5;
+            if (mz > 4.5) mz = -4.5;
+            if (mz < -4.5) mz = 4.5;
+            pArr[i * 3] = mx;
+            pArr[i * 3 + 1] = my;
+            pArr[i * 3 + 2] = mz;
+          }
+          moteGeo.attributes.position.needsUpdate = true;
+        }
+      }
+
+      // Smooth damped camera orbit
+      const damp = 1.0 - Math.exp(-dt * 8.5);
+      camState.theta += (camState.targetTheta - camState.theta) * damp;
+      camState.phi += (camState.targetPhi - camState.phi) * damp;
+      camState.radius += (camState.targetRadius - camState.radius) * damp;
+
+      camera.position.set(
+        camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta),
+        camState.lookY + camState.radius * Math.cos(camState.phi),
+        camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta)
+      );
+      camera.lookAt(0, camState.lookY, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  })();
+  </script>
+</body>
+</html>
