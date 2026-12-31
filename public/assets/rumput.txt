@@ -1,0 +1,34 @@
+// Padang rumput. const g=createRumput(THREE,seed,radius,jumlahRumpun); scene.add(g); tiap frame: g.userData.update(detik, angin, posisiPemain)
+function createRumput(THREE,seed=1,radius=4,tufts=420){
+let r=seed*9301;const rnd=(a=0,b=1)=>a+(b-a)*((r=(r*9301+49297)%233280)/233280);
+const c=document.createElement('canvas');c.width=32;c.height=256;const x=c.getContext('2d');
+const gr=x.createLinearGradient(0,256,0,0);gr.addColorStop(0,'#1b3a1c');gr.addColorStop(.45,'#3f7a2e');gr.addColorStop(.85,'#86ad45');gr.addColorStop(1,'#d3cf7a');
+x.fillStyle=gr;x.fillRect(0,0,32,256);x.fillStyle='rgba(225,240,150,.45)';x.fillRect(15,0,2,256);x.fillStyle='rgba(0,20,0,.2)';x.fillRect(16,0,16,256);
+for(let i=0;i<40;i++){x.fillStyle='rgba(20,50,10,.25)';x.fillRect(rnd(0,32),rnd(0,256),1,rnd(10,60))}
+const map=new THREE.CanvasTexture(c);map.encoding=THREE.sRGBEncoding;
+// satu helai: meruncing dan melengkung
+const geo=new THREE.PlaneGeometry(.06,1,2,5);geo.translate(0,.5,0);const p=geo.attributes.position;
+for(let i=0;i<p.count;i++){const y=p.getY(i),px=p.getX(i);p.setX(i,px*(1-y*y*.92));p.setZ(i,y*y*.32+Math.abs(px)*.6);p.setY(i,y*(1-y*.12))}geo.computeVertexNormals();
+const U={t:{value:0},w:{value:1},pl:{value:new THREE.Vector3(999,0,999)}};
+const mat=new THREE.MeshStandardMaterial({map,side:THREE.DoubleSide,roughness:.7,emissive:0x14280c,emissiveIntensity:.6});
+mat.onBeforeCompile=s=>{Object.assign(s.uniforms,U);s.vertexShader='uniform float t;uniform float w;uniform vec3 pl;\n'+s.vertexShader.replace('#include <project_vertex>',
+`vec4 wp=modelMatrix*instanceMatrix*vec4(transformed,1.);
+float k=uv.y*uv.y;
+float gust=sin(wp.x*.7+wp.z*.5-t*1.8)*.5+.5;
+wp.x+=(sin(t*2.2+wp.x*2.+wp.z*1.3)*.05+gust*.16)*k*w;
+wp.z+=sin(t*1.7+wp.z*2.4)*.05*k*w;
+vec2 away=wp.xz-pl.xz;float dl=length(away);float push=max(0.,1.-dl/1.1);
+wp.xz+=away/max(dl,.001)*push*k*.75;wp.y-=push*k*.3;
+vec4 mvPosition=viewMatrix*wp;gl_Position=projectionMatrix*mvPosition;`)};
+const per=11,mesh=new THREE.InstancedMesh(geo,mat,tufts*per),o=new THREE.Object3D(),col=new THREE.Color();
+let n=0;for(let i=0;i<tufts;i++){const a=rnd(0,6.283),d=Math.sqrt(rnd())*radius,cx=Math.cos(a)*d,cz=Math.sin(a)*d,h=rnd(.22,.62)*(rnd()>.93?1.7:1),hue=rnd(.2,.3);
+for(let j=0;j<per;j++,n++){const b=rnd(0,6.283),q=rnd(0,.14);o.position.set(cx+Math.cos(b)*q,0,cz+Math.sin(b)*q);
+o.rotation.set(0,1.5708-b+rnd(-.5,.5),rnd(-.25,.25),'YXZ');o.rotation.x=rnd(0,.35);o.scale.set(rnd(.7,1.3),h*rnd(.6,1.15),h);o.updateMatrix();
+mesh.setMatrixAt(n,o.matrix);mesh.setColorAt(n,col.setHSL(hue,rnd(.1,.4),rnd(.7,1)))}}
+mesh.receiveShadow=true;mesh.frustumCulled=false;
+const root=new THREE.Group();root.add(mesh);
+// bunga liar kecil
+const fg=new THREE.IcosahedronGeometry(.028,0),fm=new THREE.MeshStandardMaterial({color:0xf3e7b0,emissive:0x5a4a18});
+const fl=new THREE.InstancedMesh(fg,fm,Math.round(tufts/8));for(let i=0;i<fl.count;i++){const a=rnd(0,6.283),d=Math.sqrt(rnd())*radius;o.position.set(Math.cos(a)*d,rnd(.2,.42),Math.sin(a)*d);o.rotation.set(0,0,0);o.scale.setScalar(rnd(.6,1.3));o.updateMatrix();fl.setMatrixAt(i,o.matrix)}root.add(fl);
+root.userData.update=(t,wind=1,player)=>{U.t.value=t;U.w.value=wind;if(player)U.pl.value.copy(player)};
+return root}
