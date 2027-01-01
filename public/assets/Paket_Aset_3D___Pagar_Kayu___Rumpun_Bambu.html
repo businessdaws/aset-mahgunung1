@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paket Aset 3D — Pagar Kayu &amp; Rumpun Bambu</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #17201b;
+      color: #f3f0ea;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    .glass-panel {
+      background: rgba(18, 24, 21, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(232, 220, 188, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      color: #f3f0ea;
+    }
+    .subtle-text { color: rgba(234, 228, 214, 0.72); }
+
+    .preset-btn {
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    }
+    .preset-btn.active {
+      background: #d8a657;
+      color: #1c1912;
+      font-weight: 600;
+      box-shadow: 0 2px 10px rgba(216, 166, 87, 0.35);
+    }
+
+    .seg-btn {
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+    .seg-btn.active {
+      background: rgba(216, 166, 87, 0.22);
+      border-color: rgba(216, 166, 87, 0.75);
+      color: #f5d292;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(220, 210, 182, 0.25);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #e2b465;
+      border: 2px solid #18201b;
+      cursor: pointer;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.4);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #e2b465;
+      border: 2px solid #18201b;
+      cursor: pointer;
+    }
+    .drawer-scroll::-webkit-scrollbar { width: 4px; }
+    .drawer-scroll::-webkit-scrollbar-thumb {
+      background: rgba(220, 210, 182, 0.28);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Tampilan 3D paket properti pedesaan"></div>
+
+  <!-- Top Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel pointer-events-auto rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-full flex items-center justify-center border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L4 6.5v11L12 22l8-4.5v-11L12 2z" />
+          <path d="M12 22V11" />
+          <path d="M20 6.5L12 11 4 6.5" />
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <div class="text-sm font-semibold tracking-tight whitespace-nowrap">Paket Properti 3D</div>
+        <div class="text-[11px] subtle-text hidden sm:block whitespace-nowrap" id="status-label">Pagar Kayu · Rumpun Bambu</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-reset" title="Reset Kamera (R)" aria-label="Reset kamera"
+        class="glass-panel w-9 h-9 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+
+      <button id="btn-toggle-panel" aria-expanded="false" aria-controls="control-panel"
+        class="glass-panel h-9 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-medium hover:opacity-90 active:scale-95 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+          <circle cx="9" cy="7" r="2" fill="currentColor" />
+          <circle cx="15" cy="12" r="2" fill="currentColor" />
+          <circle cx="10" cy="17" r="2" fill="currentColor" />
+        </svg>
+        <span>Kontrol</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Control Drawer -->
+  <aside id="control-panel"
+    class="glass-panel fixed top-14 right-3 z-20 w-[266px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-128px)] overflow-y-auto drawer-scroll rounded-2xl p-4 hidden">
+    <div class="space-y-4 text-xs">
+      <!-- Ground Mode -->
+      <div>
+        <div class="text-[11px] font-medium subtle-text mb-1.5 uppercase tracking-wider">Alas Tampilan</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button data-ground="hutan" class="seg-btn active rounded-lg border border-white/15 py-1.5 text-center font-medium">Tanah Hutan</button>
+          <button data-ground="studio" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Studio Grid</button>
+        </div>
+      </div>
+
+      <!-- Lighting -->
+      <div>
+        <div class="text-[11px] font-medium subtle-text mb-1.5 uppercase tracking-wider">Suasana Cahaya</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-light="siang" class="seg-btn active rounded-lg border border-white/15 py-1.5 text-center font-medium">Siang</button>
+          <button data-light="senja" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Senja</button>
+          <button data-light="malam" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Malam</button>
+        </div>
+      </div>
+
+      <!-- Wind slider -->
+      <div class="space-y-3 pt-1 border-t border-white/10">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Angin Daun Bambu</span>
+            <span id="val-wind" class="font-semibold tabular-nums">1.00</span>
+          </div>
+          <input id="slider-wind" type="range" min="0" max="2.4" step="0.05" value="1.0" />
+        </div>
+      </div>
+
+      <!-- Toggles -->
+      <div class="space-y-2 pt-2 border-t border-white/10">
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Putar Otomatis</span>
+          <input id="toggle-rotate" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Jeda Angin</span>
+          <input id="toggle-pause" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" />
+        </label>
+      </div>
+
+      <div class="pt-2 border-t border-white/10 text-[11px] subtle-text leading-relaxed">
+        Pilih salah satu aset di bilah bawah untuk melihat detail 360°. Tekan <span class="font-semibold text-white/90">Spasi</span> untuk jeda/putar angin atau <span class="font-semibold text-white/90">R</span> untuk reset kamera.
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Asset Selector Bar -->
+  <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-20px)]">
+    <div class="glass-panel rounded-full p-1.5 flex items-center gap-1 overflow-x-auto">
+      <button data-view="semua" class="preset-btn active px-4 py-1.5 rounded-full text-xs whitespace-nowrap">Semua</button>
+      <button data-view="pagar" class="preset-btn px-4 py-1.5 rounded-full text-xs whitespace-nowrap">Pagar Kayu</button>
+      <button data-view="bambu" class="preset-btn px-4 py-1.5 rounded-full text-xs whitespace-nowrap">Rumpun Bambu</button>
+    </div>
+  </nav>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ---------------------------------------------------------------------------
+    // State
+    // ---------------------------------------------------------------------------
+    const state = {
+      view: 'semua',       // 'semua' | 'pagar' | 'bambu'
+      light: 'siang',      // 'siang' | 'senja' | 'malam'
+      ground: 'hutan',     // 'hutan' | 'studio'
+      wind: 1.0,
+      paused: false,
+      autoRotate: false
+    };
+
+    // ---------------------------------------------------------------------------
+    // Renderer, Scene, Camera
+    // ---------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#21201c');
+    scene.fog = new THREE.Fog('#21201c', 12, 30);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 80);
+
+    const hemiLight = new THREE.HemisphereLight('#ffdcb0', '#2b241c', 0.65);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight('#ffbe78', 1.38);
+    keyLight.position.set(5.5, 7.8, 5.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 24;
+    keyLight.shadow.camera.left = -5.5;
+    keyLight.shadow.camera.right = 5.5;
+    keyLight.shadow.camera.top = 5.5;
+    keyLight.shadow.camera.bottom = -2.5;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#9bc4aa', 0.50);
+    rimLight.position.set(-5.0, 3.8, -5.0);
+    scene.add(rimLight);
+
+    // ---------------------------------------------------------------------------
+    // Procedural Canvas Textures
+    // ---------------------------------------------------------------------------
+    function makeWoodTexture(baseHex) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex || '#8b5e36';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 320; i++) {
+        ctx.fillStyle = Math.random() > 0.45 ? 'rgba(48, 28, 14, 0.25)' : 'rgba(186, 136, 84, 0.22)';
+        ctx.fillRect(Math.random() * 256, 0, 1 + Math.random() * 4, 256);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeEndGrainTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ad7e4f';
+      ctx.fillRect(0, 0, 128, 128);
+      for (let r = 8; r < 76; r += 8) {
+        ctx.strokeStyle = 'rgba(72, 46, 24, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(64, 64, r, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(44, 24, 10, 0.58)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(24, 26); ctx.stroke();
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeBambooTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, '#558732');
+      g.addColorStop(0.5, '#72ab3e');
+      g.addColorStop(1, '#4c792c');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 256);
+      for (let i = 0; i < 120; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(182, 224, 96, 0.16)' : 'rgba(42, 68, 22, 0.18)';
+        ctx.fillRect(Math.random() * 128, 0, 2, 256);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeGlowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255, 244, 195, 0.92)');
+      g.addColorStop(0.32, 'rgba(255, 185, 76, 0.45)');
+      g.addColorStop(1, 'rgba(255, 120, 20, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const woodTex = makeWoodTexture('#8a5d36');
+    const woodRailTex = makeWoodTexture('#9b6c40');
+    woodRailTex.rotation = Math.PI / 2;
+    woodRailTex.center.set(0.5, 0.5);
+    const endGrainTex = makeEndGrainTexture();
+    const bambooTex = makeBambooTexture();
+    const glowTex = makeGlowTexture();
+
+    const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.88, metalness: 0.02 });
+    const woodRailMat = new THREE.MeshStandardMaterial({ map: woodRailTex, roughness: 0.86, metalness: 0.02 });
+    const woodEndMat = new THREE.MeshStandardMaterial({ map: endGrainTex, roughness: 0.86, metalness: 0.02 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: '#45484c', roughness: 0.55, metalness: 0.72 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#868479', roughness: 0.92, metalness: 0.02, flatShading: true });
+    const bambooMat = new THREE.MeshStandardMaterial({ map: bambooTex, roughness: 0.52, metalness: 0.04 });
+    const bambooNodeMat = new THREE.MeshStandardMaterial({ color: '#395c21', roughness: 0.74, metalness: 0.02 });
+    const bambooPithMat = new THREE.MeshStandardMaterial({ color: '#c8d67e', roughness: 0.85, metalness: 0.02 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: '#6ca338', roughness: 0.65, metalness: 0.02, side: THREE.DoubleSide });
+    const leafLightMat = new THREE.MeshStandardMaterial({ color: '#8bc148', roughness: 0.62, metalness: 0.02, side: THREE.DoubleSide });
+
+    const lampGlassMat = new THREE.MeshStandardMaterial({
+      color: '#ffe29c',
+      emissive: '#ffaa36',
+      emissiveIntensity: 1.5,
+      transparent: true,
+      opacity: 0.88,
+      roughness: 0.22
+    });
+
+    // ---------------------------------------------------------------------------
+    // PROP 1: Lampu Taman (Square Pagoda Lantern on Wooden Post)
+    // ---------------------------------------------------------------------------
+    const lampGroup = new THREE.Group();
+    scene.add(lampGroup);
+
+    // Stone base footing
+    const lStone = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.31, 0.20, 7), stoneMat);
+    lStone.position.y = 0.10;
+    lStone.castShadow = true;
+    lStone.receiveShadow = true;
+    lampGroup.add(lStone);
+
+    // Wooden post (slightly narrower waist then flares under lantern)
+    const lPostPts = [
+      new THREE.Vector2(0.0, 0.18),
+      new THREE.Vector2(0.145, 0.18),
+      new THREE.Vector2(0.115, 0.42),
+      new THREE.Vector2(0.105, 1.05),
+      new THREE.Vector2(0.125, 1.56),
+      new THREE.Vector2(0.145, 1.62),
+      new THREE.Vector2(0.0, 1.62)
+    ];
+    const lPost = new THREE.Mesh(new THREE.LatheGeometry(lPostPts, 10), woodMat);
+    lPost.castShadow = true;
+    lPost.receiveShadow = true;
+    lampGroup.add(lPost);
+
+    // Stepped iron base cradle tray
+    const lTray1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.38), ironMat);
+    lTray1.position.y = 1.64;
+    lTray1.castShadow = true;
+    lampGroup.add(lTray1);
+
+    const lTray2 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.07, 0.46), ironMat);
+    lTray2.position.y = 1.71;
+    lTray2.castShadow = true;
+    lampGroup.add(lTray2);
+
+    // Tapered glowing glass core (4-sided frustum)
+    const glassGeo = new THREE.CylinderGeometry(0.23, 0.17, 0.44, 4);
+    glassGeo.rotateY(Math.PI / 4);
+    const lGlass = new THREE.Mesh(glassGeo, lampGlassMat);
+    lGlass.position.y = 1.96;
+    lampGroup.add(lGlass);
+
+    // 4 Corner iron cage pillars around glass
+    for (let i = 0; i < 4; i++) {
+      const a = i * (Math.PI / 2) + Math.PI / 4;
+      const bot = new THREE.Vector3(Math.cos(a) * 0.25, 1.73, Math.sin(a) * 0.25);
+      const top = new THREE.Vector3(Math.cos(a) * 0.33, 2.18, Math.sin(a) * 0.33);
+      const dir = new THREE.Vector3().subVectors(top, bot);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, dir.length(), 6), ironMat);
+      bar.position.copy(bot).add(top).multiplyScalar(0.5);
+      bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      bar.castShadow = true;
+      lampGroup.add(bar);
+    }
+
+    // Inner bright flame core
+    const lFlame = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 10), new THREE.MeshBasicMaterial({ color: '#fff7d4' }));
+    lFlame.position.y = 1.95;
+    lampGroup.add(lFlame);
+
+    // Pagoda-style square flared iron roof cap
+    const capGeo = new THREE.CylinderGeometry(0.09, 0.48, 0.28, 4);
+    capGeo.rotateY(Math.PI / 4);
+    const lCap = new THREE.Mesh(capGeo, ironMat);
+    lCap.position.y = 2.31;
+    lCap.castShadow = true;
+    lampGroup.add(lCap);
+
+    const capRim = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.055, 0.68), ironMat);
+    capRim.position.y = 2.19;
+    capRim.castShadow = true;
+    lampGroup.add(capRim);
+
+    // Upturned pagoda corner eaves spikes
+    for (let i = 0; i < 4; i++) {
+      const a = i * (Math.PI / 2) + Math.PI / 4;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.11, 5), ironMat);
+      tip.position.set(Math.cos(a) * 0.49, 2.23, Math.sin(a) * 0.49);
+      tip.rotation.z = -Math.cos(a) * 0.45;
+      tip.rotation.x = Math.sin(a) * 0.45;
+      lampGroup.add(tip);
+    }
+
+    // Finial dome & circular hanging ring on top
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 8), ironMat);
+    dome.scale.set(1, 0.72, 1);
+    dome.position.y = 2.46;
+    lampGroup.add(dome);
+
+    const lRing = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 8, 18), ironMat);
+    lRing.position.y = 2.60;
+    lampGroup.add(lRing);
+
+    // Glow halo sprite + warm PointLight
+    const glowSpriteMat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color: '#ffbe55',
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const lGlow = new THREE.Sprite(glowSpriteMat);
+    lGlow.position.y = 1.96;
+    lGlow.scale.set(1.5, 1.5, 1.0);
+    lampGroup.add(lGlow);
+
+    const lPoint = new THREE.PointLight('#ffaa38', 2.8, 9.5, 1.5);
+    lPoint.position.set(0, 1.96, 0);
+    lampGroup.add(lPoint);
+
+    // ---------------------------------------------------------------------------
+    // PROP 2: Pagar Kayu (Rustic Split-Rail Wooden Fence)
+    // ---------------------------------------------------------------------------
+    const fenceGroup = new THREE.Group();
+    scene.add(fenceGroup);
+
+    const postMats = [woodMat, woodMat, woodEndMat, woodEndMat, woodMat, woodMat];
+    const railMats = [woodEndMat, woodEndMat, woodRailMat, woodRailMat, woodRailMat, woodRailMat];
+
+    function makeOrganicBox(w, h, d, wobbleAmt, segsW, segsH) {
+      const geo = new THREE.BoxGeometry(w, h, d, segsW || 4, segsH || 4, 2);
+      const p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        p.setXYZ(
+          i,
+          x + Math.sin(y * 5.1 + z * 3.0) * wobbleAmt,
+          y + Math.sin(x * 3.8 + z * 4.0) * wobbleAmt,
+          z + Math.cos(x * 4.2 + y * 3.2) * wobbleAmt * 0.5
+        );
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // Two thick square vertical posts
+    for (const px of [-0.95, 0.95]) {
+      const pGeo = makeOrganicBox(0.28, 1.38, 0.28, 0.016, 2, 6);
+      const post = new THREE.Mesh(pGeo, postMats);
+      post.position.set(px, 0.69, 0);
+      post.castShadow = true;
+      post.receiveShadow = true;
+      fenceGroup.add(post);
+
+      // Subtle stone collar at base
+      const fStone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), stoneMat);
+      fStone.scale.set(1.2, 0.42, 1.0);
+      fStone.position.set(px + 0.06, 0.04, 0.12);
+      fenceGroup.add(fStone);
+    }
+
+    // Two horizontal rustic rails passing across posts with overhanging ends
+    for (const ry of [0.46, 0.98]) {
+      const rGeo = makeOrganicBox(2.76, 0.19, 0.12, 0.018, 10, 2);
+      const rail = new THREE.Mesh(rGeo, railMats);
+      rail.position.set(0, ry, 0.14);
+      rail.castShadow = true;
+      rail.receiveShadow = true;
+      fenceGroup.add(rail);
+
+      // Round dark iron bolts at each post intersection (front & back!)
+      for (const px of [-0.95, 0.95]) {
+        const boltF = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), ironMat);
+        boltF.scale.set(1, 1, 0.55);
+        boltF.position.set(px, ry, 0.205);
+        fenceGroup.add(boltF);
+
+        const boltB = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), ironMat);
+        boltB.scale.set(1, 1, 0.55);
+        boltB.position.set(px, ry, -0.145);
+        fenceGroup.add(boltB);
+      }
+    }
+
+    // ---------------------------------------------------------------------------
+    // PROP 3: Rumpun Bambu Muda (Bamboo Cluster + Rebung Shoots + Leaves)
+    // ---------------------------------------------------------------------------
+    const bambooGroup = new THREE.Group();
+    scene.add(bambooGroup);
+
+    const bambooLeafPivots = [];
+    const stalkPivots = [];
+
+    // Helper: slender pointed bamboo leaf blade
+    function createLeafGeometry() {
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.quadraticCurveTo(0.06, 0.14, 0.0, 0.44);
+      shape.quadraticCurveTo(-0.06, 0.14, 0.0, 0.0);
+      const geo = new THREE.ShapeGeometry(shape, 5);
+      // Slight graceful curve along length
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        pos.setZ(i, -y * y * 0.42);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+    const sharedLeafGeo = createLeafGeometry();
+
+    function addLeafSpray(parent, pos, yaw, pitch, scale) {
+      const spray = new THREE.Group();
+      spray.position.copy(pos);
+      spray.rotation.set(pitch, yaw, 0);
+      const count = 4 + Math.floor(Math.random() * 2);
+      for (let i = 0; i < count; i++) {
+        const ang = (i - (count - 1) * 0.5) * 0.48;
+        const leaf = new THREE.Mesh(sharedLeafGeo, i % 2 === 0 ? leafMat : leafLightMat);
+        leaf.rotation.set(0.35 + Math.abs(ang) * 0.25, ang * 0.6, ang * 0.8);
+        const s = scale * (0.78 + (i % 2) * 0.28);
+        leaf.scale.set(s, s, s);
+        leaf.castShadow = true;
+        spray.add(leaf);
+      }
+      parent.add(spray);
+      bambooLeafPivots.push({ grp: spray, baseRotX: pitch, phase: Math.random() * Math.PI * 2 });
+    }
+
+    const stalksData = [
+      { x: -0.05, z: 0.02, h: 2.38, r: 0.072, tx: -0.04, tz: 0.08 },
+      { x: 0.22,  z: 0.10, h: 2.15, r: 0.068, tx: 0.08,  tz: -0.14 },
+      { x: -0.26, z: 0.14, h: 1.92, r: 0.064, tx: 0.10,  tz: 0.18 },
+      { x: 0.44,  z: -0.08, h: 1.78, r: 0.060, tx: -0.08, tz: -0.22 },
+      { x: -0.42, z: -0.12, h: 1.68, r: 0.058, tx: -0.12, tz: 0.24 },
+      { x: 0.06,  z: -0.24, h: 2.02, r: 0.064, tx: -0.14, tz: -0.06 },
+      { x: 0.18,  z: -0.16, h: 1.56, r: 0.054, tx: -0.05, tz: -0.18 }
+    ];
+
+    stalksData.forEach((d, idx) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(d.x, 0, d.z);
+      pivot.rotation.set(d.tx, 0, d.tz);
+      bambooGroup.add(pivot);
+      stalkPivots.push({ grp: pivot, baseX: d.tx, baseZ: d.tz, phase: idx * 0.9 });
+
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(d.r * 0.88, d.r, d.h, 10), bambooMat);
+      cyl.position.y = d.h * 0.5;
+      cyl.castShadow = true;
+      cyl.receiveShadow = true;
+      pivot.add(cyl);
+
+      // Hollow-look pith cap at top
+      const cap = new THREE.Mesh(new THREE.CircleGeometry(d.r * 0.86, 10), bambooPithMat);
+      cap.rotation.x = -Math.PI / 2;
+      cap.position.y = d.h + 0.002;
+      pivot.add(cap);
+
+      // Bamboo node rings (ruas)
+      const nodes = 5;
+      for (let n = 1; n <= nodes; n++) {
+        const ny = (d.h / (nodes + 0.6)) * n;
+        const nr = d.r * (1.0 - (ny / d.h) * 0.12);
+        const node = new THREE.Mesh(new THREE.TorusGeometry(nr * 1.06, nr * 0.22, 6, 14), bambooNodeMat);
+        node.rotation.x = Math.PI / 2;
+        node.position.y = ny;
+        pivot.add(node);
+
+        // Attach leafy sprays from upper nodes
+        if (n >= 3) {
+          const yaw = (idx * 1.9 + n * 2.1);
+          addLeafSpray(pivot, new THREE.Vector3(Math.cos(yaw) * nr, ny, Math.sin(yaw) * nr), yaw, 0.32 + (n === nodes ? -0.15 : 0.1), 1.08);
+        }
+      }
+      // Crown leaf spray near top
+      addLeafSpray(pivot, new THREE.Vector3(0, d.h - 0.06, 0), idx * 1.2, -0.22, 1.18);
+    });
+
+    // Cute baby bamboo shoots (rebung) sprouting around base
+    const shootMat = new THREE.MeshStandardMaterial({ color: '#9ea852', roughness: 0.78 });
+    const shoots = [
+      { x: 0.26, z: 0.32, h: 0.36, r: 0.095, tilt: 0.14 },
+      { x: -0.34, z: 0.30, h: 0.28, r: 0.075, tilt: -0.2 },
+      { x: 0.56, z: 0.14, h: 0.32, r: 0.080, tilt: 0.24 },
+      { x: -0.52, z: 0.08, h: 0.26, r: 0.072, tilt: -0.26 }
+    ];
+    shoots.forEach(s => {
+      const shGrp = new THREE.Group();
+      shGrp.position.set(s.x, 0, s.z);
+      shGrp.rotation.z = -s.tilt;
+      const body = new THREE.Mesh(new THREE.ConeGeometry(s.r, s.h, 7), shootMat);
+      body.position.y = s.h * 0.5;
+      body.castShadow = true;
+      shGrp.add(body);
+      // Leafy shoot tip collar
+      const tipCollar = new THREE.Mesh(new THREE.ConeGeometry(s.r * 0.72, s.h * 0.55, 6), leafMat);
+      tipCollar.position.y = s.h * 0.72;
+      shGrp.add(tipCollar);
+      bambooGroup.add(shGrp);
+    });
+
+    // ---------------------------------------------------------------------------
+    // Fireflies / Moths orbiting garden lamp
+    // ---------------------------------------------------------------------------
+    const mothCount = 12;
+    const mothGeo = new THREE.BufferGeometry();
+    const mothPos = new Float32Array(mothCount * 3);
+    const mothData = [];
+    for (let i = 0; i < mothCount; i++) {
+      mothData.push({ a: Math.random() * Math.PI * 2, r: 0.45 + Math.random() * 0.6, y: (Math.random() - 0.5) * 0.7, sp: 0.7 + Math.random() * 1.2 });
+    }
+    mothGeo.setAttribute('position', new THREE.BufferAttribute(mothPos, 3));
+    const moths = new THREE.Points(mothGeo, new THREE.PointsMaterial({
+      color: '#ffe9a3',
+      size: 0.06,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }));
+    lampGroup.add(moths);
+
+    // ---------------------------------------------------------------------------
+    // Ground Modes (Forest Clearing vs Studio Grid)
+    // ---------------------------------------------------------------------------
+    const forestGroup = new THREE.Group();
+    scene.add(forestGroup);
+
+    const mound = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.2, 4.6, 0.24, 56),
+      new THREE.MeshStandardMaterial({ color: '#354829', roughness: 0.94 })
+    );
+    mound.position.y = -0.12;
+    mound.receiveShadow = true;
+    forestGroup.add(mound);
+
+    const studioGroup = new THREE.Group();
+    studioGroup.visible = false;
+    scene.add(studioGroup);
+
+    const grid = new THREE.GridHelper(12, 24, 0x5c6658, 0x323930);
+    grid.position.y = 0.001;
+    studioGroup.add(grid);
+
+    const studioFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(6.5, 48),
+      new THREE.MeshStandardMaterial({ color: '#222826', roughness: 0.95 })
+    );
+    studioFloor.rotation.x = -Math.PI / 2;
+    studioFloor.receiveShadow = true;
+    studioGroup.add(studioFloor);
+
+    // ---------------------------------------------------------------------------
+    // Camera Framing & View Presets
+    // ---------------------------------------------------------------------------
+    const camState = {
+      theta: 0.48,
+      phi: 1.24,
+      radius: 7.4,
+      targetTheta: 0.48,
+      targetPhi: 1.24,
+      targetRadius: 7.4,
+      lookX: 0,
+      lookY: 1.05,
+      targetLookX: 0,
+      targetLookY: 1.05
+    };
+
+    function applyView(v) {
+      state.view = v;
+      lampGroup.visible = false;
+      moths.visible = false;
+      lPoint.intensity = 0;
+      if (v === 'semua') {
+        fenceGroup.visible = true;
+        bambooGroup.visible = true;
+        fenceGroup.position.set(-1.10, 0, 0.28);
+        fenceGroup.rotation.y = 0.14;
+        bambooGroup.position.set(1.38, 0, -0.25);
+
+        camState.targetTheta = 0.32;
+        camState.targetPhi = 1.24;
+        camState.targetRadius = 7.2;
+        camState.targetLookX = 0.08;
+        camState.targetLookY = 1.05;
+      } else if (v === 'pagar') {
+        fenceGroup.visible = true;
+        bambooGroup.visible = false;
+        fenceGroup.position.set(0, 0, 0);
+        fenceGroup.rotation.y = 0;
+
+        camState.targetTheta = 0.58;
+        camState.targetPhi = 1.24;
+        camState.targetRadius = 4.6;
+        camState.targetLookX = 0;
+        camState.targetLookY = 0.72;
+      } else if (v === 'bambu') {
+        fenceGroup.visible = false;
+        bambooGroup.visible = true;
+        bambooGroup.position.set(0, 0, 0);
+
+        camState.targetTheta = 0.45;
+        camState.targetPhi = 1.22;
+        camState.targetRadius = 4.8;
+        camState.targetLookX = 0;
+        camState.targetLookY = 1.15;
+      }
+      document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+    }
+
+    function resetCamera() {
+      applyView(state.view);
+    }
+
+    // Lighting Modes
+    const LIGHT_MODES = {
+      senja: { bg: '#221d18', fog: '#221d18', key: '#ffbe78', keyInt: 1.38, hemi: 0.65, rim: '#9bc4aa', lampMult: 1.05 },
+      malam: { bg: '#0e1418', fog: '#0e1418', key: '#8ab2dc', keyInt: 0.68, hemi: 0.34, rim: '#5e9692', lampMult: 1.45 },
+      siang: { bg: '#1e2b22', fog: '#1e2b22', key: '#fff2d2', keyInt: 1.55, hemi: 0.90, rim: '#a5ccae', lampMult: 0.42 }
+    };
+
+    function applyLightMode(name) {
+      const m = LIGHT_MODES[name];
+      if (!m) return;
+      state.light = name;
+      scene.background.set(m.bg);
+      scene.fog.color.set(m.fog);
+      keyLight.color.set(m.key);
+      keyLight.intensity = m.keyInt;
+      hemiLight.intensity = m.hemi;
+      rimLight.color.set(m.rim);
+      document.querySelectorAll('[data-light]').forEach(b => b.classList.toggle('active', b.dataset.light === name));
+    }
+
+    // ---------------------------------------------------------------------------
+    // Smooth Custom Orbit Camera
+    // ---------------------------------------------------------------------------
+    let isDragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+    container.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      isDragging = true; lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      camState.targetTheta -= dx * 0.0068;
+      camState.targetPhi = Math.max(0.28, Math.min(1.50, camState.targetPhi - dy * 0.0062));
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.targetRadius = Math.max(2.2, Math.min(16.0, camState.targetRadius + e.deltaY * 0.005));
+    }, { passive: false });
+
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        isDragging = false;
+        pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }
+    }, { passive: true });
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchDist > 0) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        camState.targetRadius = Math.max(2.2, Math.min(16.0, camState.targetRadius - (d - pinchDist) * 0.015));
+        pinchDist = d;
+      }
+    }, { passive: true });
+    container.addEventListener('touchend', () => { pinchDist = 0; });
+    container.addEventListener('dblclick', resetCamera);
+
+    // ---------------------------------------------------------------------------
+    // UI Wiring
+    // ---------------------------------------------------------------------------
+    const panel = document.getElementById('control-panel');
+    const toggleBtn = document.getElementById('btn-toggle-panel');
+    toggleBtn.addEventListener('click', () => {
+      const open = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden');
+      toggleBtn.setAttribute('aria-expanded', String(open));
+    });
+
+    document.querySelectorAll('[data-view]').forEach(b => {
+      b.addEventListener('click', () => applyView(b.dataset.view));
+    });
+    document.querySelectorAll('[data-light]').forEach(b => {
+      b.addEventListener('click', () => applyLightMode(b.dataset.light));
+    });
+    document.querySelectorAll('[data-ground]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.ground = b.dataset.ground;
+        forestGroup.visible = state.ground === 'hutan';
+        studioGroup.visible = state.ground === 'studio';
+        document.querySelectorAll('[data-ground]').forEach(btn => btn.classList.toggle('active', btn === b));
+      });
+    });
+
+    document.getElementById('slider-wind').addEventListener('input', (e) => {
+      state.wind = parseFloat(e.target.value);
+      document.getElementById('val-wind').textContent = state.wind.toFixed(2);
+    });
+    const togglePause = document.getElementById('toggle-pause');
+    togglePause.addEventListener('change', (e) => { state.paused = e.target.checked; });
+    document.getElementById('toggle-rotate').addEventListener('change', (e) => { state.autoRotate = e.target.checked; });
+    document.getElementById('btn-reset').addEventListener('click', resetCamera);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        state.paused = !state.paused;
+        togglePause.checked = state.paused;
+      } else if (e.key === 'r' || e.key === 'R') {
+        resetCamera();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ---------------------------------------------------------------------------
+    // Init & Animation Loop
+    // ---------------------------------------------------------------------------
+    applyView('semua');
+    applyLightMode('siang');
+
+    let simTime = 0;
+    let lastNow = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+      if (!state.paused) simTime += dt;
+
+      // Gentle breeze sway on bamboo stalks & leaves
+      if (bambooGroup.visible) {
+        const amp = 0.025 * state.wind;
+        for (const s of stalkPivots) {
+          s.grp.rotation.z = s.baseZ + Math.sin(simTime * 1.4 + s.phase) * amp;
+          s.grp.rotation.x = s.baseX + Math.cos(simTime * 1.1 + s.phase) * amp * 0.6;
+        }
+        for (const lf of bambooLeafPivots) {
+          lf.grp.rotation.x = lf.baseRotX + Math.sin(simTime * 2.8 + lf.phase) * 0.08 * state.wind;
+        }
+      }
+
+      if (state.autoRotate && !isDragging) {
+        camState.targetTheta += dt * 0.32;
+      }
+
+      const d = 1.0 - Math.exp(-dt * 8.0);
+      camState.theta += (camState.targetTheta - camState.theta) * d;
+      camState.phi += (camState.targetPhi - camState.phi) * d;
+      camState.radius += (camState.targetRadius - camState.radius) * d;
+      camState.lookX += (camState.targetLookX - camState.lookX) * d;
+      camState.lookY += (camState.targetLookY - camState.lookY) * d;
+
+      camera.position.set(
+        camState.lookX + camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta),
+        camState.lookY + camState.radius * Math.cos(camState.phi),
+        camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta)
+      );
+      camera.lookAt(camState.lookX, camState.lookY, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  })();
+  </script>
+</body>
+</html>

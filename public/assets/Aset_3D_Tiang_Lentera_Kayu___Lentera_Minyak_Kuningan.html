@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aset 3D Tiang Lentera Kayu — Lentera Minyak Kuningan</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0e1417;
+      color: #f3f0ea;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    .glass-panel {
+      background: rgba(18, 22, 24, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(235, 212, 168, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      color: #f3f0ea;
+    }
+    .subtle-text { color: rgba(234, 226, 208, 0.72); }
+
+    .preset-btn {
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    }
+    .preset-btn.active {
+      background: #e2a84b;
+      color: #1c160d;
+      font-weight: 600;
+      box-shadow: 0 2px 12px rgba(226, 168, 75, 0.4);
+    }
+
+    .seg-btn {
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+    .seg-btn.active {
+      background: rgba(226, 168, 75, 0.22);
+      border-color: rgba(226, 168, 75, 0.75);
+      color: #f7d594;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(222, 206, 174, 0.25);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #e6b055;
+      border: 2px solid #16181a;
+      cursor: pointer;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.45);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #e6b055;
+      border: 2px solid #16181a;
+      cursor: pointer;
+    }
+    .drawer-scroll::-webkit-scrollbar { width: 4px; }
+    .drawer-scroll::-webkit-scrollbar-thumb {
+      background: rgba(222, 206, 174, 0.28);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Tampilan 3D tiang lentera kayu interaktif"></div>
+
+  <!-- Top Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel pointer-events-auto rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-full flex items-center justify-center border border-amber-400/45 bg-amber-500/15 text-amber-300 shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 4h6" />
+          <path d="M10 4l-1 4h6l-1-4" />
+          <path d="M8 8c-1.5 3-1.5 7 0 10h8c1.5-3 1.5-7 0-10H8z" />
+          <path d="M9 18l-1 2h8l-1-2" />
+          <circle cx="12" cy="13" r="1.5" fill="currentColor" />
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <div class="text-sm font-semibold tracking-tight whitespace-nowrap">Tiang Lentera 3D</div>
+        <div class="text-[11px] subtle-text hidden sm:block whitespace-nowrap" id="status-label">Lentera: Menyala Hangat</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-reset" title="Reset Kamera (R)" aria-label="Reset kamera"
+        class="glass-panel w-9 h-9 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+
+      <button id="btn-toggle-panel" aria-expanded="false" aria-controls="control-panel"
+        class="glass-panel h-9 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-medium hover:opacity-90 active:scale-95 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+          <circle cx="9" cy="7" r="2" fill="currentColor" />
+          <circle cx="15" cy="12" r="2" fill="currentColor" />
+          <circle cx="10" cy="17" r="2" fill="currentColor" />
+        </svg>
+        <span>Kontrol</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Control Drawer -->
+  <aside id="control-panel"
+    class="glass-panel fixed top-14 right-3 z-20 w-[264px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-128px)] overflow-y-auto drawer-scroll rounded-2xl p-4 hidden">
+    <div class="space-y-4 text-xs">
+      <!-- Ground Mode -->
+      <div>
+        <div class="text-[11px] font-medium subtle-text mb-1.5 uppercase tracking-wider">Alas Tampilan</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button data-ground="hutan" class="seg-btn active rounded-lg border border-white/15 py-1.5 text-center font-medium">Tanah Hutan</button>
+          <button data-ground="studio" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Studio Grid</button>
+        </div>
+      </div>
+
+      <!-- Sliders -->
+      <div class="space-y-3 pt-1 border-t border-white/10">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Terang Api</span>
+            <span id="val-bright" class="font-semibold tabular-nums">1.00×</span>
+          </div>
+          <input id="slider-bright" type="range" min="0.3" max="2.0" step="0.05" value="1.0" />
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Ayunan Angin</span>
+            <span id="val-wind" class="font-semibold tabular-nums">0.65</span>
+          </div>
+          <input id="slider-wind" type="range" min="0" max="2.0" step="0.05" value="0.65" />
+        </div>
+      </div>
+
+      <!-- Toggles -->
+      <div class="space-y-2 pt-2 border-t border-white/10">
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Putar Otomatis</span>
+          <input id="toggle-rotate" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Ayun Lentera</span>
+          <input id="toggle-sway" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" checked />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Kunang-kunang</span>
+          <input id="toggle-moths" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" checked />
+        </label>
+      </div>
+
+      <div class="pt-2 border-t border-white/10 text-[11px] subtle-text leading-relaxed">
+        Geser untuk putar 360°, gulir/cubit untuk zoom. Tekan <span class="font-semibold text-white/90">Spasi</span> untuk menyalakan/mematikan lentera atau <span class="font-semibold text-white/90">R</span> untuk reset kamera.
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Action Bar -->
+  <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-20px)]">
+    <div class="glass-panel rounded-full p-1.5 flex items-center gap-1 overflow-x-auto">
+      <button id="btn-lamp" class="preset-btn active px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Nyala</button>
+      <button data-light="malam" class="preset-btn active px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Malam</button>
+      <button data-light="senja" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Senja</button>
+      <button data-light="siang" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Siang</button>
+    </div>
+  </nav>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ---------------------------------------------------------------------------
+    // State
+    // ---------------------------------------------------------------------------
+    const state = {
+      lampOn: true,
+      light: 'malam',
+      ground: 'hutan',
+      brightness: 1.0,
+      wind: 0.65,
+      autoRotate: false,
+      swayEnabled: true,
+      mothsEnabled: true
+    };
+
+    // ---------------------------------------------------------------------------
+    // Renderer, Scene, Camera
+    // ---------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0e1417');
+    scene.fog = new THREE.Fog('#0e1417', 9, 24);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 60);
+
+    // Scene Lights
+    const hemiLight = new THREE.HemisphereLight('#8cb0cc', '#242018', 0.42);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight('#9dc2e6', 0.78);
+    keyLight.position.set(-4.5, 6.8, 3.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 20;
+    keyLight.shadow.camera.left = -3;
+    keyLight.shadow.camera.right = 3;
+    keyLight.shadow.camera.top = 4.5;
+    keyLight.shadow.camera.bottom = -1.5;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#60878a', 0.38);
+    rimLight.position.set(3.5, 2.5, -4.5);
+    scene.add(rimLight);
+
+    // ---------------------------------------------------------------------------
+    // Procedural Canvas Textures
+    // ---------------------------------------------------------------------------
+    function makeTimberTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#735032';
+      ctx.fillRect(0, 0, 256, 512);
+
+      // Vertical rustic bark & grain streaks
+      for (let i = 0; i < 360; i++) {
+        const x = Math.random() * 256;
+        const w = 1 + Math.random() * 4.5;
+        ctx.fillStyle = Math.random() > 0.45 ? 'rgba(46, 28, 15, 0.28)' : 'rgba(168, 124, 78, 0.22)';
+        ctx.fillRect(x, 0, w, 512);
+      }
+      // Subtle moss patches near bottom & knots
+      for (let i = 0; i < 16; i++) {
+        const mx = Math.random() * 256;
+        const my = 320 + Math.random() * 190;
+        const r = 10 + Math.random() * 26;
+        const g = ctx.createRadialGradient(mx, my, 2, mx, my, r);
+        g.addColorStop(0, 'rgba(92, 112, 54, 0.38)');
+        g.addColorStop(1, 'rgba(92, 112, 54, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(mx, my, r, 0, Math.PI * 2); ctx.fill();
+      }
+      // Wood knot cracks
+      for (let i = 0; i < 4; i++) {
+        ctx.strokeStyle = 'rgba(34, 20, 10, 0.55)';
+        ctx.lineWidth = 2;
+        const kx = 40 + Math.random() * 176;
+        const ky = 60 + Math.random() * 340;
+        ctx.beginPath();
+        ctx.ellipse(kx, ky, 8, 22, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeEndGrainTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#9c7349';
+      ctx.fillRect(0, 0, 128, 128);
+      for (let r = 8; r < 80; r += 8) {
+        ctx.strokeStyle = 'rgba(72, 46, 24, 0.38)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(64, 64, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Radial drying cracks
+      ctx.strokeStyle = 'rgba(42, 24, 10, 0.65)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(18, 22); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(64, 64); ctx.lineTo(106, 98); ctx.stroke();
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeGlowSpriteTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255, 242, 190, 0.92)');
+      g.addColorStop(0.28, 'rgba(255, 186, 78, 0.48)');
+      g.addColorStop(0.65, 'rgba(255, 140, 38, 0.14)');
+      g.addColorStop(1, 'rgba(255, 120, 20, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const timberTex = makeTimberTexture();
+    const endGrainTex = makeEndGrainTexture();
+    const glowTex = makeGlowSpriteTexture();
+
+    const woodMat = new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.88, metalness: 0.02 });
+    const woodEndMat = new THREE.MeshStandardMaterial({ map: endGrainTex, roughness: 0.86, metalness: 0.02 });
+    const ironMat = new THREE.MeshStandardMaterial({ color: '#45484c', roughness: 0.56, metalness: 0.72 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#a87d3d', roughness: 0.36, metalness: 0.78 });
+    const brassDarkMat = new THREE.MeshStandardMaterial({ color: '#6b4f26', roughness: 0.48, metalness: 0.68 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#7a796e', roughness: 0.94, metalness: 0.02, flatShading: true });
+
+    // Translucent warm glowing lantern glass
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: '#ffdf9e',
+      emissive: '#ffaa38',
+      emissiveIntensity: 1.45,
+      transparent: true,
+      opacity: 0.84,
+      roughness: 0.18,
+      metalness: 0.06
+    });
+
+    const flameMat = new THREE.MeshBasicMaterial({ color: '#fff6cf' });
+
+    // ---------------------------------------------------------------------------
+    // Lantern Post Group (aligned with X = forward arm direction)
+    // ---------------------------------------------------------------------------
+    const postRoot = new THREE.Group();
+    scene.add(postRoot);
+
+    // 1. Weathered Square Stone Plinth Base
+    const plinthBase = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.76), stoneMat);
+    plinthBase.position.y = 0.07;
+    plinthBase.castShadow = true;
+    plinthBase.receiveShadow = true;
+    postRoot.add(plinthBase);
+
+    const plinthTop = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.56), stoneMat);
+    plinthTop.position.y = 0.18;
+    plinthTop.castShadow = true;
+    plinthTop.receiveShadow = true;
+    postRoot.add(plinthTop);
+
+    // 2. Riveted Wrought-Iron Shoe Collar clamping post to stone
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.36), ironMat);
+    shoe.position.y = 0.33;
+    shoe.castShadow = true;
+    postRoot.add(shoe);
+
+    // 4 Iron anchor bracket straps bolting down onto stone base
+    for (let i = 0; i < 4; i++) {
+      const ang = i * (Math.PI / 2);
+      const strapGrp = new THREE.Group();
+      strapGrp.rotation.y = ang;
+      const vert = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.30, 0.045), ironMat);
+      vert.position.set(0, 0.25, 0.195);
+      strapGrp.add(vert);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.16), ironMat);
+      foot.position.set(0, 0.135, 0.26);
+      strapGrp.add(foot);
+      const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), brassDarkMat);
+      rivet.position.set(0, 0.30, 0.22);
+      strapGrp.add(rivet);
+      postRoot.add(strapGrp);
+    }
+
+    // 3. Main Vertical Rustic Timber Post (with slight charming lean)
+    const postMatArray = [woodMat, woodMat, woodEndMat, woodEndMat, woodMat, woodMat];
+    const mainPostGeo = new THREE.BoxGeometry(0.28, 2.74, 0.28, 2, 8, 2);
+    // Subtle hand-hewn organic irregularity
+    const pAttr = mainPostGeo.attributes.position;
+    for (let i = 0; i < pAttr.count; i++) {
+      const py = pAttr.getY(i);
+      const t = (py + 1.37) / 2.74;
+      const taper = 1.0 - t * 0.08;
+      const wob = Math.sin(py * 4.2) * 0.012;
+      pAttr.setX(i, pAttr.getX(i) * taper + wob);
+      pAttr.setZ(i, pAttr.getZ(i) * taper + Math.cos(py * 3.5) * 0.01);
+    }
+    mainPostGeo.computeVertexNormals();
+    const mainPost = new THREE.Mesh(mainPostGeo, postMatArray);
+    mainPost.position.set(0, 1.56, 0);
+    mainPost.castShadow = true;
+    mainPost.receiveShadow = true;
+    postRoot.add(mainPost);
+
+    // Mid-lower iron reinforcement collar band + rivets
+    const midBand = new THREE.Mesh(new THREE.BoxGeometry(0.305, 0.12, 0.305), ironMat);
+    midBand.position.y = 0.94;
+    midBand.castShadow = true;
+    postRoot.add(midBand);
+    for (let i = 0; i < 4; i++) {
+      const a = i * (Math.PI / 2);
+      const rv = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 6), ironMat);
+      rv.position.set(Math.sin(a) * 0.156, 0.94, Math.cos(a) * 0.156);
+      postRoot.add(rv);
+    }
+
+    // 4. Horizontal Cross-Arm Beam (extending toward +X)
+    const armGeo = new THREE.BoxGeometry(1.56, 0.22, 0.20, 6, 2, 2);
+    const armMatArray = [woodEndMat, woodEndMat, woodMat, woodMat, woodMat, woodMat];
+    const arm = new THREE.Mesh(armGeo, armMatArray);
+    arm.position.set(0.46, 2.52, 0);
+    arm.castShadow = true;
+    arm.receiveShadow = true;
+    postRoot.add(arm);
+
+    // Cross-arm bolt heads on front & back of main post
+    for (const s of [-1, 1]) {
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.04, 6), ironMat);
+      bolt.rotation.x = Math.PI / 2;
+      bolt.position.set(0, 2.52, s * 0.145);
+      postRoot.add(bolt);
+    }
+
+    // Iron Hanging Strap Band near front tip of cross-arm
+    const hangX = 0.96;
+    const strapBand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.245, 0.225), ironMat);
+    strapBand.position.set(hangX, 2.52, 0);
+    strapBand.castShadow = true;
+    postRoot.add(strapBand);
+
+    const strapHook = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.018, 8, 16), ironMat);
+    strapHook.position.set(hangX, 2.36, 0);
+    postRoot.add(strapHook);
+
+    // 5. Decorative Scrolled Wrought-Iron Support Bracket under cross-arm
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.34, 0.14), ironMat);
+    plate.position.set(0.155, 2.04, 0);
+    postRoot.add(plate);
+    for (const py of [1.94, 2.14]) {
+      const rv = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), brassDarkMat);
+      rv.position.set(0.175, py, 0);
+      postRoot.add(rv);
+    }
+
+    // Sweeping main iron brace curve
+    const braceCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.16, 1.98, 0),
+      new THREE.Vector3(0.32, 2.26, 0),
+      new THREE.Vector3(0.62, 2.40, 0),
+      new THREE.Vector3(0.76, 2.40, 0)
+    ]);
+    const brace = new THREE.Mesh(new THREE.TubeGeometry(braceCurve, 22, 0.024, 8, false), ironMat);
+    brace.castShadow = true;
+    postRoot.add(brace);
+
+    // Bottom spiral scroll curl
+    const curl1Curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.18, 2.02, 0),
+      new THREE.Vector3(0.28, 1.98, 0),
+      new THREE.Vector3(0.31, 1.90, 0),
+      new THREE.Vector3(0.24, 1.88, 0),
+      new THREE.Vector3(0.23, 1.94, 0)
+    ]);
+    postRoot.add(new THREE.Mesh(new THREE.TubeGeometry(curl1Curve, 14, 0.016, 7, false), ironMat));
+
+    // Top-right spiral scroll curl
+    const curl2Curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.64, 2.40, 0),
+      new THREE.Vector3(0.74, 2.38, 0),
+      new THREE.Vector3(0.76, 2.28, 0),
+      new THREE.Vector3(0.68, 2.26, 0),
+      new THREE.Vector3(0.67, 2.33, 0)
+    ]);
+    postRoot.add(new THREE.Mesh(new THREE.TubeGeometry(curl2Curve, 14, 0.015, 7, false), ironMat));
+
+    // ---------------------------------------------------------------------------
+    // Hanging Lantern Pivot (swings smoothly like a pendulum!)
+    // ---------------------------------------------------------------------------
+    const lanternPivot = new THREE.Group();
+    lanternPivot.position.set(hangX, 2.33, 0);
+    postRoot.add(lanternPivot);
+
+    // Chain links
+    const link1 = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.013, 8, 14), ironMat);
+    link1.position.y = -0.045;
+    link1.rotation.y = Math.PI / 2;
+    lanternPivot.add(link1);
+
+    const link2 = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.013, 8, 14), ironMat);
+    link2.position.y = -0.115;
+    lanternPivot.add(link2);
+
+    // Lantern Body Group anchored below chain link
+    const lantern = new THREE.Group();
+    lantern.position.y = -0.16;
+    lanternPivot.add(lantern);
+
+    // Top ring & wire bail handle
+    const topRing = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.012, 8, 14), brassDarkMat);
+    topRing.position.y = 0.0;
+    lantern.add(topRing);
+
+    const bailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.20, -0.32, 0),
+      new THREE.Vector3(-0.22, -0.10, 0),
+      new THREE.Vector3(-0.08, -0.02, 0),
+      new THREE.Vector3(0.08, -0.02, 0),
+      new THREE.Vector3(0.22, -0.10, 0),
+      new THREE.Vector3(0.20, -0.32, 0)
+    ]);
+    lantern.add(new THREE.Mesh(new THREE.TubeGeometry(bailCurve, 22, 0.011, 7, false), brassDarkMat));
+
+    // Stepped Brass Chimney Cap (using LatheGeometry!)
+    const capPts = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.055, -0.02),
+      new THREE.Vector2(0.072, -0.06),
+      new THREE.Vector2(0.11, -0.08),
+      new THREE.Vector2(0.095, -0.15),
+      new THREE.Vector2(0.145, -0.19),
+      new THREE.Vector2(0.15, -0.22),
+      new THREE.Vector2(0.18, -0.25),
+      new THREE.Vector2(0.11, -0.28)
+    ];
+    const capMesh = new THREE.Mesh(new THREE.LatheGeometry(capPts, 20), brassMat);
+    capMesh.castShadow = true;
+    lantern.add(capMesh);
+
+    // Bulging Translucent Glass Hurricane Globe
+    const glassPts = [
+      new THREE.Vector2(0.11, -0.28),
+      new THREE.Vector2(0.145, -0.36),
+      new THREE.Vector2(0.165, -0.45),
+      new THREE.Vector2(0.14, -0.54),
+      new THREE.Vector2(0.105, -0.58)
+    ];
+    const glassMesh = new THREE.Mesh(new THREE.LatheGeometry(glassPts, 22), glassMat);
+    lantern.add(glassMesh);
+
+    // Flame teardrop core inside glass globe
+    const flameGeo = new THREE.ConeGeometry(0.042, 0.13, 10);
+    const flame = new THREE.Mesh(flameGeo, flameMat);
+    flame.position.y = -0.45;
+    lantern.add(flame);
+
+    // Soft additive radial halo sprite around the lantern globe
+    const glowSpriteMat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color: '#ffbe55',
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const glowSprite = new THREE.Sprite(glowSpriteMat);
+    glowSprite.position.set(0, -0.44, 0);
+    glowSprite.scale.set(1.25, 1.25, 1.0);
+    lantern.add(glowSprite);
+
+    // Warm PointLight mounted right inside the glass globe
+    const lanternLight = new THREE.PointLight('#ffaa3b', 2.8, 9.5, 1.6);
+    lanternLight.position.set(0, -0.44, 0);
+    lanternLight.castShadow = false;
+    lantern.add(lanternLight);
+
+    // Brass Fuel Reservoir Base (bottom of lantern)
+    const basePts = [
+      new THREE.Vector2(0.115, -0.58),
+      new THREE.Vector2(0.14, -0.61),
+      new THREE.Vector2(0.20, -0.68),
+      new THREE.Vector2(0.22, -0.74),
+      new THREE.Vector2(0.20, -0.79),
+      new THREE.Vector2(0.0, -0.795)
+    ];
+    const baseMesh = new THREE.Mesh(new THREE.LatheGeometry(basePts, 22), brassMat);
+    baseMesh.castShadow = true;
+    lantern.add(baseMesh);
+
+    // Tiny fuel filler knob on reservoir shoulder
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.04, 10), brassDarkMat);
+    knob.position.set(0.10, -0.635, 0.08);
+    knob.rotation.z = -0.4;
+    lantern.add(knob);
+
+    // Two Iconic Outer Curved Air-Tubes flanking the lantern globe
+    for (const s of [-1, 1]) {
+      const airCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(s * 0.12, -0.17, 0),
+        new THREE.Vector3(s * 0.21, -0.24, 0),
+        new THREE.Vector3(s * 0.23, -0.46, 0),
+        new THREE.Vector3(s * 0.21, -0.66, 0),
+        new THREE.Vector3(s * 0.15, -0.70, 0)
+      ]);
+      const airTube = new THREE.Mesh(new THREE.TubeGeometry(airCurve, 18, 0.022, 8, false), brassMat);
+      airTube.castShadow = true;
+      lantern.add(airTube);
+    }
+
+    // Thin horizontal protective wire ring around globe
+    const guardRing = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.008, 6, 20), brassDarkMat);
+    guardRing.position.y = -0.44;
+    guardRing.rotation.x = Math.PI / 2;
+    lantern.add(guardRing);
+
+    // ---------------------------------------------------------------------------
+    // Glowing Moths / Fireflies orbiting the warm lantern!
+    // ---------------------------------------------------------------------------
+    const mothCount = 14;
+    const mothGeo = new THREE.BufferGeometry();
+    const mothPos = new Float32Array(mothCount * 3);
+    const mothPhase = [];
+    for (let i = 0; i < mothCount; i++) {
+      mothPhase.push({
+        a: Math.random() * Math.PI * 2,
+        r: 0.34 + Math.random() * 0.58,
+        y: -0.25 + (Math.random() - 0.5) * 0.72,
+        sp: 0.8 + Math.random() * 1.4
+      });
+    }
+    mothGeo.setAttribute('position', new THREE.BufferAttribute(mothPos, 3));
+    const mothMat = new THREE.PointsMaterial({
+      color: '#ffe8a0',
+      size: 0.055,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const moths = new THREE.Points(mothGeo, mothMat);
+    lantern.add(moths);
+
+    // ---------------------------------------------------------------------------
+    // Ground Modes (Forest Clearing vs Studio Grid)
+    // ---------------------------------------------------------------------------
+    const forestGroup = new THREE.Group();
+    scene.add(forestGroup);
+
+    const mound = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.15, 2.38, 0.24, 48),
+      new THREE.MeshStandardMaterial({ color: '#334227', roughness: 0.94 })
+    );
+    mound.position.set(0.32, -0.12, 0);
+    mound.receiveShadow = true;
+    forestGroup.add(mound);
+
+    const bladeGeo = new THREE.ConeGeometry(0.028, 0.28, 4);
+    bladeGeo.translate(0, 0.14, 0);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: '#466c2e', roughness: 0.88, side: THREE.DoubleSide });
+    const rng = (() => {
+      let s = 9001;
+      return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    })();
+    for (let i = 0; i < 65; i++) {
+      const a = rng() * Math.PI * 2;
+      const r = 0.45 + rng() * 1.45;
+      const b = new THREE.Mesh(bladeGeo, bladeMat);
+      b.position.set(0.28 + Math.cos(a) * r, -0.01, Math.sin(a) * r);
+      b.scale.set(0.8 + rng() * 0.6, 0.55 + rng() * 0.95, 0.8 + rng() * 0.6);
+      b.rotation.set((rng() - 0.5) * 0.35, rng() * Math.PI * 2, (rng() - 0.5) * 0.35);
+      b.receiveShadow = true;
+      forestGroup.add(b);
+    }
+
+    const studioGroup = new THREE.Group();
+    studioGroup.visible = false;
+    scene.add(studioGroup);
+
+    const grid = new THREE.GridHelper(8, 16, 0x5c6658, 0x323930);
+    grid.position.y = 0.001;
+    studioGroup.add(grid);
+
+    const studioFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(4.5, 48),
+      new THREE.MeshStandardMaterial({ color: '#222826', roughness: 0.95 })
+    );
+    studioFloor.rotation.x = -Math.PI / 2;
+    studioFloor.receiveShadow = true;
+    studioGroup.add(studioFloor);
+
+    // ---------------------------------------------------------------------------
+    // Lighting Presets
+    // ---------------------------------------------------------------------------
+    const LIGHT_MODES = {
+      malam: { bg: '#0e1417', fog: '#0e1417', key: '#9dc2e6', keyInt: 0.78, hemi: 0.42, rim: '#60878a', lampMult: 1.3 },
+      senja: { bg: '#261b18', fog: '#261b18', key: '#ffb066', keyInt: 1.35, hemi: 0.56, rim: '#ffd199', lampMult: 0.95 },
+      siang: { bg: '#222c26', fog: '#222c26', key: '#fff2d2', keyInt: 1.55, hemi: 0.88, rim: '#a2c9aa', lampMult: 0.45 }
+    };
+
+    function applyLightMode(name) {
+      const m = LIGHT_MODES[name];
+      if (!m) return;
+      state.light = name;
+      scene.background.set(m.bg);
+      scene.fog.color.set(m.fog);
+      keyLight.color.set(m.key);
+      keyLight.intensity = m.keyInt;
+      hemiLight.intensity = m.hemi;
+      rimLight.color.set(m.rim);
+      document.querySelectorAll('[data-light]').forEach(b => b.classList.toggle('active', b.dataset.light === name));
+    }
+
+    // ---------------------------------------------------------------------------
+    // Smooth Custom Orbit Camera
+    // ---------------------------------------------------------------------------
+    const camState = {
+      theta: 0.62,
+      phi: 1.24,
+      radius: 4.8,
+      targetTheta: 0.62,
+      targetPhi: 1.24,
+      targetRadius: 4.8,
+      lookX: 0.36,
+      lookY: 1.48
+    };
+
+    function resetCamera() {
+      camState.targetTheta = 0.62;
+      camState.targetPhi = 1.24;
+      camState.targetRadius = 4.8;
+    }
+
+    let isDragging = false;
+    let lastX = 0, lastY = 0, pinchDist = 0;
+
+    container.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      camState.targetTheta -= dx * 0.007;
+      camState.targetPhi = Math.max(0.28, Math.min(1.50, camState.targetPhi - dy * 0.0064));
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.targetRadius = Math.max(1.8, Math.min(11.0, camState.targetRadius + e.deltaY * 0.004));
+    }, { passive: false });
+
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        isDragging = false;
+        pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }
+    }, { passive: true });
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchDist > 0) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        camState.targetRadius = Math.max(1.8, Math.min(11.0, camState.targetRadius - (d - pinchDist) * 0.012));
+        pinchDist = d;
+      }
+    }, { passive: true });
+    container.addEventListener('touchend', () => { pinchDist = 0; });
+    container.addEventListener('dblclick', resetCamera);
+
+    // ---------------------------------------------------------------------------
+    // UI Wiring
+    // ---------------------------------------------------------------------------
+    const panel = document.getElementById('control-panel');
+    const toggleBtn = document.getElementById('btn-toggle-panel');
+    toggleBtn.addEventListener('click', () => {
+      const open = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden');
+      toggleBtn.setAttribute('aria-expanded', String(open));
+    });
+
+    const btnLamp = document.getElementById('btn-lamp');
+    const statusLabel = document.getElementById('status-label');
+    function setLamp(on) {
+      state.lampOn = on;
+      btnLamp.textContent = on ? 'Nyala' : 'Padam';
+      btnLamp.classList.toggle('active', on);
+      statusLabel.textContent = on ? 'Lentera: Menyala Hangat' : 'Lentera: Padam';
+    }
+    btnLamp.addEventListener('click', () => setLamp(!state.lampOn));
+
+    document.querySelectorAll('[data-light]').forEach(b => {
+      b.addEventListener('click', () => applyLightMode(b.dataset.light));
+    });
+
+    document.querySelectorAll('[data-ground]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.ground = b.dataset.ground;
+        forestGroup.visible = state.ground === 'hutan';
+        studioGroup.visible = state.ground === 'studio';
+        document.querySelectorAll('[data-ground]').forEach(btn => btn.classList.toggle('active', btn === b));
+      });
+    });
+
+    document.getElementById('slider-bright').addEventListener('input', (e) => {
+      state.brightness = parseFloat(e.target.value);
+      document.getElementById('val-bright').textContent = state.brightness.toFixed(2) + '×';
+    });
+    document.getElementById('slider-wind').addEventListener('input', (e) => {
+      state.wind = parseFloat(e.target.value);
+      document.getElementById('val-wind').textContent = state.wind.toFixed(2);
+    });
+    document.getElementById('toggle-rotate').addEventListener('change', (e) => {
+      state.autoRotate = e.target.checked;
+    });
+    document.getElementById('toggle-sway').addEventListener('change', (e) => {
+      state.swayEnabled = e.target.checked;
+    });
+    document.getElementById('toggle-moths').addEventListener('change', (e) => {
+      state.mothsEnabled = e.target.checked;
+      moths.visible = state.mothsEnabled && state.lampOn;
+    });
+    document.getElementById('btn-reset').addEventListener('click', resetCamera);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setLamp(!state.lampOn);
+      } else if (e.key === 'r' || e.key === 'R') {
+        resetCamera();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ---------------------------------------------------------------------------
+    // Animation Loop
+    // ---------------------------------------------------------------------------
+    let simTime = 0;
+    let lastNow = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+      simTime += dt;
+
+      // Natural pendulum swing on lantern chain
+      if (state.swayEnabled) {
+        const amp = 0.08 * state.wind;
+        lanternPivot.rotation.z = Math.sin(simTime * 1.75) * amp + Math.sin(simTime * 3.1) * amp * 0.25;
+        lanternPivot.rotation.x = Math.cos(simTime * 1.25) * amp * 0.55;
+      } else {
+        lanternPivot.rotation.z *= 0.9;
+        lanternPivot.rotation.x *= 0.9;
+      }
+
+      // Organic candle/oil flame flicker
+      const lm = LIGHT_MODES[state.light];
+      if (state.lampOn) {
+        const flicker = 0.92 + Math.sin(simTime * 8.4) * 0.05 + Math.cos(simTime * 14.3) * 0.035;
+        const pwr = state.brightness * lm.lampMult * flicker;
+        lanternLight.intensity = 2.6 * pwr;
+        glassMat.emissiveIntensity = 1.35 * state.brightness * flicker;
+        glassMat.opacity = 0.86;
+        flame.visible = true;
+        flame.scale.set(0.95 + Math.sin(simTime * 12) * 0.08, 0.92 + Math.cos(simTime * 15) * 0.14, 0.95);
+        glowSprite.visible = true;
+        glowSprite.material.opacity = Math.min(0.95, 0.62 * pwr);
+        const gs = 1.15 + 0.18 * flicker;
+        glowSprite.scale.set(gs, gs, 1);
+      } else {
+        lanternLight.intensity = 0.0;
+        glassMat.emissiveIntensity = 0.0;
+        glassMat.opacity = 0.42;
+        flame.visible = false;
+        glowSprite.visible = false;
+      }
+
+      // Tiny moths/fireflies circling the warm lantern
+      moths.visible = state.mothsEnabled && state.lampOn;
+      if (moths.visible) {
+        const mp = mothGeo.attributes.position.array;
+        for (let i = 0; i < mothCount; i++) {
+          const p = mothPhase[i];
+          const ang = p.a + simTime * p.sp;
+          const rad = p.r + Math.sin(simTime * 2.2 + i) * 0.08;
+          mp[i * 3] = Math.cos(ang) * rad;
+          mp[i * 3 + 1] = -0.44 + p.y + Math.sin(simTime * 2.6 + i * 1.4) * 0.09;
+          mp[i * 3 + 2] = Math.sin(ang) * rad;
+        }
+        mothGeo.attributes.position.needsUpdate = true;
+      }
+
+      if (state.autoRotate && !isDragging) {
+        camState.targetTheta += dt * 0.35;
+      }
+
+      const camDamp = 1.0 - Math.exp(-dt * 8.5);
+      camState.theta += (camState.targetTheta - camState.theta) * camDamp;
+      camState.phi += (camState.targetPhi - camState.phi) * camDamp;
+      camState.radius += (camState.targetRadius - camState.radius) * camDamp;
+
+      camera.position.set(
+        camState.lookX + camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta),
+        camState.lookY + camState.radius * Math.cos(camState.phi),
+        camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta)
+      );
+      camera.lookAt(camState.lookX, camState.lookY, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  })();
+  </script>
+</body>
+</html>

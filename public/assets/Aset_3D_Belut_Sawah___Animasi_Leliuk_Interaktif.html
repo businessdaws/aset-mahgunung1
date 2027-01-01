@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aset 3D Belut Sawah — Animasi Leliuk Interaktif</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #132220;
+      color: #f3f0ea;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    .glass-panel {
+      background: rgba(16, 26, 24, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(226, 206, 166, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.40);
+      color: #f3f0ea;
+    }
+    .subtle-text { color: rgba(228, 232, 224, 0.72); }
+
+    .preset-btn {
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    }
+    .preset-btn.active {
+      background: #d9a04c;
+      color: #1c150c;
+      font-weight: 600;
+      box-shadow: 0 2px 10px rgba(217, 160, 76, 0.36);
+    }
+
+    .seg-btn {
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+    .seg-btn.active {
+      background: rgba(217, 160, 76, 0.22);
+      border-color: rgba(217, 160, 76, 0.75);
+      color: #f6d59e;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(212, 222, 214, 0.24);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #e2a952;
+      border: 2px solid #12201e;
+      cursor: pointer;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.45);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #e2a952;
+      border: 2px solid #12201e;
+      cursor: pointer;
+    }
+    .drawer-scroll::-webkit-scrollbar { width: 4px; }
+    .drawer-scroll::-webkit-scrollbar-thumb {
+      background: rgba(212, 222, 214, 0.28);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Tampilan 3D belut sawah interaktif"></div>
+
+  <!-- Top Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel pointer-events-auto rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-full flex items-center justify-center border border-amber-400/45 bg-amber-500/15 text-amber-300 shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M4 17c3-4 6-4 8 0s5 4 8-1c1-2 1-5-1-7-2-2-6-2-8 1" />
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <div class="text-sm font-semibold tracking-tight whitespace-nowrap">Belut Sawah 3D</div>
+        <div class="text-[11px] subtle-text hidden sm:block whitespace-nowrap" id="status-label">Cokelat Emas · Berenang Leliuk</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-pause" title="Jeda / Putar (Spasi)" aria-label="Jeda animasi"
+        class="glass-panel w-9 h-9 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition">
+        <svg id="icon-pause" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="5" width="4" height="14" rx="1"/>
+          <rect x="14" y="5" width="4" height="14" rx="1"/>
+        </svg>
+        <svg id="icon-play" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M7 5v14l11-7z"/>
+        </svg>
+      </button>
+
+      <button id="btn-reset" title="Reset Kamera (R)" aria-label="Reset kamera"
+        class="glass-panel w-9 h-9 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+
+      <button id="btn-toggle-panel" aria-expanded="false" aria-controls="control-panel"
+        class="glass-panel h-9 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-medium hover:opacity-90 active:scale-95 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+          <circle cx="9" cy="7" r="2" fill="currentColor" />
+          <circle cx="15" cy="12" r="2" fill="currentColor" />
+          <circle cx="10" cy="17" r="2" fill="currentColor" />
+        </svg>
+        <span>Kontrol</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Control Drawer -->
+  <aside id="control-panel"
+    class="glass-panel fixed top-14 right-3 z-20 w-[262px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-128px)] overflow-y-auto drawer-scroll rounded-2xl p-4 hidden">
+    <div class="space-y-4 text-xs">
+      <div>
+        <div class="text-[11px] font-medium subtle-text mb-1.5 uppercase tracking-wider">Suasana Latar</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button data-bg="kolam" class="seg-btn active rounded-lg border border-white/15 py-1.5 text-center font-medium">Air Sawah</button>
+          <button data-bg="studio" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Studio Grid</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[11px] font-medium subtle-text mb-1.5 uppercase tracking-wider">Corak Kulit</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button data-skin="emas" class="seg-btn active rounded-lg border border-white/15 py-1.5 text-center font-medium">Cokelat</button>
+          <button data-skin="gelap" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Gelap</button>
+          <button data-skin="kuning" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Albino</button>
+        </div>
+      </div>
+
+      <div class="space-y-3 pt-1 border-t border-white/10">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Kecepatan Renang</span>
+            <span id="val-speed" class="font-semibold tabular-nums">1.00×</span>
+          </div>
+          <input id="slider-speed" type="range" min="0.2" max="2.5" step="0.05" value="1.0" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Lekukan Tubuh</span>
+            <span id="val-amp" class="font-semibold tabular-nums">1.00×</span>
+          </div>
+          <input id="slider-amp" type="range" min="0.3" max="1.6" step="0.05" value="1.0" />
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-2 border-t border-white/10">
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Gelembung Air</span>
+          <input id="toggle-bubbles" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" checked />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Putar Otomatis</span>
+          <input id="toggle-rotate" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" />
+        </label>
+      </div>
+
+      <div class="pt-2 border-t border-white/10 text-[11px] subtle-text leading-relaxed">
+        Geser untuk putar 360°, gulir/cubit untuk zoom. Tekan <span class="font-semibold text-white/90">Spasi</span> untuk jeda atau <span class="font-semibold text-white/90">R</span> untuk reset kamera.
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Animation Preset Bar -->
+  <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-20px)]">
+    <div class="glass-panel rounded-full p-1.5 flex items-center gap-1 overflow-x-auto">
+      <button data-mode="berenang" class="preset-btn active px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Berenang</button>
+      <button data-mode="cepat" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Cepat</button>
+      <button data-mode="melilit" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Melilit</button>
+      <button data-mode="lompat" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Melompat</button>
+      <button data-mode="diam" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Pose Lengkung</button>
+    </div>
+  </nav>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const state = {
+      mode: 'berenang',
+      bg: 'kolam',
+      skin: 'emas',
+      speed: 1.0,
+      amp: 1.0,
+      bubbles: true,
+      autoRotate: false,
+      paused: false
+    };
+
+    // ---------------------------------------------------------------------------
+    // Renderer, Scene, Camera
+    // ---------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#132220');
+    scene.fog = new THREE.Fog('#132220', 10, 26);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 80);
+
+    scene.add(new THREE.HemisphereLight('#c4e6d8', '#1f2b22', 0.96));
+    const keyLight = new THREE.DirectionalLight('#fff0d2', 1.55);
+    keyLight.position.set(4.5, 6.8, 5.2);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight('#ffbe74', 0.92);
+    rimLight.position.set(-4.2, 2.6, -4.0);
+    scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight('#6eb4a4', 0.48);
+    fillLight.position.set(0, -4.5, 2.0);
+    scene.add(fillLight);
+
+    // ---------------------------------------------------------------------------
+    // Procedural Canvas Textures (Glossy Mottled Eel Skin + Translucent Ribbon Fin)
+    // ---------------------------------------------------------------------------
+    const SKINS = {
+      emas: {
+        name: 'Cokelat Emas',
+        back: '#8c5f28',
+        mid: '#c29244',
+        belly: '#f0dfbe',
+        spot: '#593b1a',
+        finBase: '#b87638',
+        finEdge: '#f4dcb0'
+      },
+      gelap: {
+        name: 'Gelap Sawah',
+        back: '#3a3426',
+        mid: '#6a5d3e',
+        belly: '#d8ceb0',
+        spot: '#221f18',
+        finBase: '#665336',
+        finEdge: '#c8b896'
+      },
+      kuning: {
+        name: 'Albino Kuning',
+        back: '#c89228',
+        mid: '#eac258',
+        belly: '#fcf2d6',
+        spot: '#a46c18',
+        finBase: '#d89b32',
+        finEdge: '#fff3ce'
+      }
+    };
+
+    function makeEelTexture(skinKey) {
+      const sk = SKINS[skinKey];
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0.0, sk.belly);
+      g.addColorStop(0.24, sk.mid);
+      g.addColorStop(0.50, sk.back);
+      g.addColorStop(0.76, sk.mid);
+      g.addColorStop(1.0, sk.belly);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 256);
+
+      // Subtle mottled vertical marbling along flanks (matches reference!)
+      for (let i = 0; i < 42; i++) {
+        const x = 60 + Math.random() * 440;
+        const y = 48 + Math.random() * 160;
+        const w = 6 + Math.random() * 14;
+        const h = 18 + Math.random() * 46;
+        ctx.fillStyle = sk.spot + '5a';
+        ctx.beginPath();
+        ctx.ellipse(x, y, w * 0.5, h * 0.5, (Math.random() - 0.5) * 0.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Soft pale dappled highlights along dorsal back
+      for (let i = 0; i < 60; i++) {
+        const x = 68 + Math.random() * 420;
+        const y = 80 + Math.random() * 96;
+        ctx.fillStyle = 'rgba(255, 232, 178, 0.25)';
+        ctx.beginPath();
+        ctx.arc(x, y, 2.5 + Math.random() * 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      return new THREE.CanvasTexture(c);
+    }
+
+    function makeRibbonFinTexture(skinKey) {
+      const sk = SKINS[skinKey];
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0.0, sk.finBase);
+      g.addColorStop(0.75, sk.finEdge);
+      g.addColorStop(1.0, '#fff5dc');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 128);
+
+      for (let i = 0; i < 48; i++) {
+        const x = (i / 47) * 256;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(92, 50, 18, 0.32)' : 'rgba(255, 238, 198, 0.36)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + (Math.random() - 0.5) * 4, 128);
+        ctx.stroke();
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    // ---------------------------------------------------------------------------
+    // Build Long Serpentine 3D Eel Geometry (VERIFIED OUTWARD WINDING!)
+    // ---------------------------------------------------------------------------
+    const LEN_SEGS = 56;
+    const RAD_SEGS = 16;
+    const Z_HEAD = 1.95;
+    const Z_LEN = 4.10; // tail tip at z = -2.15
+
+    const bodyPositions = [];
+    const bodyUvs = [];
+    const bodyIndices = [];
+
+    for (let i = 0; i <= LEN_SEGS; i++) {
+      const u = i / LEN_SEGS; // 0 = snout (+Z), 1 = tail tip (-Z)
+      const z = Z_HEAD - u * Z_LEN;
+
+      // Sleek tapered serpentine profile
+      let rx, ry;
+      if (u < 0.06) {
+        const t = u / 0.06;
+        rx = 0.03 + Math.sin(t * Math.PI * 0.5) * 0.145;
+        ry = 0.03 + Math.sin(t * Math.PI * 0.5) * 0.135;
+      } else if (u < 0.25) {
+        const t = (u - 0.06) / 0.19;
+        rx = 0.175 + Math.sin(t * Math.PI * 0.5) * 0.045;
+        ry = 0.165 + Math.sin(t * Math.PI * 0.5) * 0.055;
+      } else {
+        const t = (u - 0.25) / 0.75;
+        const taper = Math.pow(1 - t, 1.15);
+        rx = 0.018 + taper * 0.195;
+        ry = 0.035 + taper * 0.185; // slightly ribbon-flattened vertically near tail!
+      }
+
+      for (let j = 0; j <= RAD_SEGS; j++) {
+        const v = j / RAD_SEGS;
+        const ang = v * Math.PI * 2 - Math.PI * 0.5;
+        bodyPositions.push(Math.cos(ang) * rx, Math.sin(ang) * ry, z);
+        bodyUvs.push(u, v);
+      }
+    }
+
+    const rowStride = RAD_SEGS + 1;
+    for (let i = 0; i < LEN_SEGS; i++) {
+      for (let j = 0; j < RAD_SEGS; j++) {
+        const a = i * rowStride + j;
+        const b = a + rowStride;
+        const c = b + 1;
+        const d = a + 1;
+        // OUTWARD winding!
+        bodyIndices.push(a, b, d);
+        bodyIndices.push(b, c, d);
+      }
+    }
+
+    const eelBodyGeo = new THREE.BufferGeometry();
+    eelBodyGeo.setAttribute('position', new THREE.Float32BufferAttribute(bodyPositions, 3));
+    eelBodyGeo.setAttribute('uv', new THREE.Float32BufferAttribute(bodyUvs, 2));
+    eelBodyGeo.setIndex(bodyIndices);
+    eelBodyGeo.computeVertexNormals();
+    eelBodyGeo.userData.basePos = new Float32Array(bodyPositions);
+
+    const eelBodyMat = new THREE.MeshStandardMaterial({
+      map: makeEelTexture('emas'),
+      roughness: 0.24,
+      metalness: 0.14
+    });
+    const finMat = new THREE.MeshStandardMaterial({
+      map: makeRibbonFinTexture('emas'),
+      roughness: 0.36,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.88,
+      side: THREE.DoubleSide
+    });
+
+    const eelRoot = new THREE.Group();
+    scene.add(eelRoot);
+
+    const eelBodyMesh = new THREE.Mesh(eelBodyGeo, eelBodyMat);
+    eelRoot.add(eelBodyMesh);
+
+    // Continuous Dorsal Crest Ribbon Fin (u = 0.20..1.0)
+    const finSegs = 40;
+    function createRibbonFin(uStart, uEnd, heightFn, isTop) {
+      const pos = [];
+      const uvs = [];
+      const idx = [];
+      for (let i = 0; i <= finSegs; i++) {
+        const t = i / finSegs;
+        const u = uStart + (uEnd - uStart) * t;
+        const z = Z_HEAD - u * Z_LEN;
+        const h = heightFn(t);
+        const yBase = isTop ? (0.14 * (1 - u * 0.72)) : (-0.12 * (1 - u * 0.72));
+        pos.push(0, yBase, z);
+        pos.push(0, yBase + (isTop ? h : -h), z);
+        uvs.push(t, 0, t, 1);
+      }
+      for (let i = 0; i < finSegs; i++) {
+        const a = i * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      g.userData.basePos = new Float32Array(pos);
+      return g;
+    }
+
+    const dorsalFinGeo = createRibbonFin(0.18, 1.0, (t) => 0.04 + Math.sin(t * Math.PI) * 0.14 + (t > 0.75 ? 0.05 : 0), true);
+    const dorsalFin = new THREE.Mesh(dorsalFinGeo, finMat);
+    eelRoot.add(dorsalFin);
+
+    const ventralFinGeo = createRibbonFin(0.52, 1.0, (t) => 0.03 + Math.sin(t * Math.PI) * 0.12, false);
+    const ventralFin = new THREE.Mesh(ventralFinGeo, finMat);
+    eelRoot.add(ventralFin);
+
+    // Head Group (eyes, open jaw & barbels move rigidly with spine head!)
+    const headGroup = new THREE.Group();
+    eelRoot.add(headGroup);
+
+    const irisMat = new THREE.MeshStandardMaterial({ color: '#e6ae44', roughness: 0.3, metalness: 0.28 });
+    const pupilMat = new THREE.MeshStandardMaterial({ color: '#100e0c', roughness: 0.12, metalness: 0.32 });
+    const catchMat = new THREE.MeshBasicMaterial({ color: '#fff8e8' });
+    for (const s of [-1, 1]) {
+      const eg = new THREE.Group();
+      eg.position.set(s * 0.125, 0.068, Z_HEAD - 0.32);
+      eg.rotation.y = s * 0.26;
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 10), irisMat);
+      iris.scale.set(0.45, 1, 1);
+      eg.add(iris);
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), pupilMat);
+      pupil.scale.set(0.52, 1, 1);
+      pupil.position.x = s * 0.012;
+      eg.add(pupil);
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), catchMat);
+      dot.position.set(s * 0.028, 0.018, 0.018);
+      eg.add(dot);
+      headGroup.add(eg);
+    }
+
+    // Open mouth interior + lower jaw lip
+    const jawMat = new THREE.MeshStandardMaterial({ color: '#d89b72', roughness: 0.55 });
+    const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.045, 0.22), jawMat);
+    lowerJaw.position.set(0, -0.055, Z_HEAD - 0.12);
+    lowerJaw.rotation.x = 0.28;
+    headGroup.add(lowerJaw);
+
+    const mouthIn = new THREE.Mesh(new THREE.CircleGeometry(0.062, 10), new THREE.MeshBasicMaterial({ color: '#3b1c12' }));
+    mouthIn.position.set(0, -0.025, Z_HEAD - 0.03);
+    headGroup.add(mouthIn);
+
+    // Delicate whisker barbels
+    const barbelMat = new THREE.MeshStandardMaterial({ color: '#e6c28b', roughness: 0.6 });
+    for (const s of [-1, 1]) {
+      const bc = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(s * 0.085, -0.035, Z_HEAD - 0.09),
+        new THREE.Vector3(s * 0.13, -0.10, Z_HEAD - 0.08),
+        new THREE.Vector3(s * 0.14, -0.17, Z_HEAD - 0.12)
+      ]);
+      headGroup.add(new THREE.Mesh(new THREE.TubeGeometry(bc, 8, 0.010, 6, false), barbelMat));
+    }
+
+    // Tiny paired paddle pectoral fins behind gills
+    const pecPivots = [];
+    const pecShape = new THREE.Shape();
+    pecShape.moveTo(0, 0.05);
+    pecShape.lineTo(0.26, 0.08);
+    pecShape.lineTo(0.38, -0.04);
+    pecShape.lineTo(0.22, -0.12);
+    pecShape.lineTo(0, -0.05);
+    pecShape.closePath();
+    const pecGeo = new THREE.ShapeGeometry(pecShape, 6);
+    for (const s of [-1, 1]) {
+      const pGrp = new THREE.Group();
+      pGrp.position.set(s * 0.19, -0.05, Z_HEAD - 0.72);
+      const m = new THREE.Mesh(pecGeo, finMat);
+      m.rotation.order = 'YXZ';
+      m.rotation.y = s > 0 ? 1.05 : (Math.PI - 1.05);
+      m.rotation.x = -0.35;
+      pGrp.add(m);
+      eelRoot.add(pGrp);
+      pecPivots.push({ grp: pGrp, side: s });
+    }
+
+    // Analytic Spine Offset (shared across body, dorsal fin, ventral fin, head, pectorals!)
+    function spineOffset(u, phase, ampMul, coilMode) {
+      if (coilMode > 0.01) {
+        // Dramatic S/C curl matching the iconic eel reference!
+        const x = Math.sin(u * Math.PI * 1.45 - 0.3) * 0.78 * coilMode + Math.sin(phase - u * 5.0) * 0.06 * ampMul * u;
+        const y = Math.cos(u * Math.PI * 1.15) * 0.62 * coilMode;
+        return { x, y };
+      }
+      const env = 0.08 + Math.pow(u, 1.15) * 0.42 * ampMul;
+      const x = Math.sin(phase - u * 6.8) * env;
+      const y = Math.cos(phase * 0.65 - u * 3.2) * 0.10 * ampMul;
+      return { x, y };
+    }
+
+    function deformGeometry(geo, phase, ampMul, coilMode) {
+      const attr = geo.attributes.position;
+      const base = geo.userData.basePos;
+      for (let i = 0; i < attr.count; i++) {
+        const bx = base[i * 3], by = base[i * 3 + 1], bz = base[i * 3 + 2];
+        const u = Math.max(0, Math.min(1, (Z_HEAD - bz) / Z_LEN));
+        const off = spineOffset(u, phase, ampMul, coilMode);
+        attr.setXYZ(i, bx + off.x, by + off.y, bz);
+      }
+      attr.needsUpdate = true;
+      geo.computeVertexNormals();
+    }
+
+    // ---------------------------------------------------------------------------
+    // Underwater Bubbles + Studio Grid
+    // ---------------------------------------------------------------------------
+    const bCount = 55;
+    const bGeo = new THREE.BufferGeometry();
+    const bPos = new Float32Array(bCount * 3);
+    const bSpeed = [];
+    for (let i = 0; i < bCount; i++) {
+      bPos[i * 3] = (Math.random() - 0.5) * 7.5;
+      bPos[i * 3 + 1] = -2.2 + Math.random() * 5.0;
+      bPos[i * 3 + 2] = (Math.random() - 0.5) * 7.5;
+      bSpeed.push(0.28 + Math.random() * 0.45);
+    }
+    bGeo.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+    const bubbles = new THREE.Points(bGeo, new THREE.PointsMaterial({ color: '#d4f6e8', size: 0.08, transparent: true, opacity: 0.52, depthWrite: false }));
+    scene.add(bubbles);
+
+    const studioGroup = new THREE.Group();
+    studioGroup.visible = false;
+    scene.add(studioGroup);
+    const grid = new THREE.GridHelper(10, 20, 0x5c6658, 0x323930);
+    grid.position.y = -1.1;
+    studioGroup.add(grid);
+
+    // ---------------------------------------------------------------------------
+    // Smooth Custom Orbit Camera
+    // ---------------------------------------------------------------------------
+    const camState = {
+      theta: 1.15, phi: 1.28, radius: 5.4,
+      targetTheta: 1.15, targetPhi: 1.28, targetRadius: 5.4, lookY: 0.0
+    };
+    function resetCamera() {
+      camState.targetTheta = 1.15;
+      camState.targetPhi = 1.28;
+      camState.targetRadius = 5.4;
+    }
+
+    let isDragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+    container.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      isDragging = true; lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      camState.targetTheta -= dx * 0.007;
+      camState.targetPhi = Math.max(0.25, Math.min(1.52, camState.targetPhi - dy * 0.0064));
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.targetRadius = Math.max(2.4, Math.min(14.0, camState.targetRadius + e.deltaY * 0.005));
+    }, { passive: false });
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        isDragging = false;
+        pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }
+    }, { passive: true });
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchDist > 0) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        camState.targetRadius = Math.max(2.4, Math.min(14.0, camState.targetRadius - (d - pinchDist) * 0.014));
+        pinchDist = d;
+      }
+    }, { passive: true });
+    container.addEventListener('touchend', () => { pinchDist = 0; });
+    container.addEventListener('dblclick', resetCamera);
+
+    // ---------------------------------------------------------------------------
+    // UI Wiring
+    // ---------------------------------------------------------------------------
+    const panel = document.getElementById('control-panel');
+    const toggleBtn = document.getElementById('btn-toggle-panel');
+    toggleBtn.addEventListener('click', () => {
+      const open = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden');
+      toggleBtn.setAttribute('aria-expanded', String(open));
+    });
+
+    function setPaused(p) {
+      state.paused = p;
+      document.getElementById('icon-pause').classList.toggle('hidden', p);
+      document.getElementById('icon-play').classList.toggle('hidden', !p);
+    }
+    document.getElementById('btn-pause').addEventListener('click', () => setPaused(!state.paused));
+    document.getElementById('btn-reset').addEventListener('click', resetCamera);
+
+    const statusLabel = document.getElementById('status-label');
+    function updateStatus() {
+      const lbl = { berenang: 'Berenang Leliuk', cepat: 'Meluncur Cepat', melilit: 'Gerak Melilit', lompat: 'Melompat', diam: 'Pose Lengkung' };
+      statusLabel.textContent = `${SKINS[state.skin].name} · ${lbl[state.mode]}`;
+    }
+
+    document.querySelectorAll('[data-mode]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.mode = b.dataset.mode;
+        document.querySelectorAll('[data-mode]').forEach(btn => btn.classList.toggle('active', btn === b));
+        updateStatus();
+      });
+    });
+
+    document.querySelectorAll('[data-skin]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.skin = b.dataset.skin;
+        eelBodyMat.map.dispose(); finMat.map.dispose();
+        eelBodyMat.map = makeEelTexture(state.skin);
+        finMat.map = makeRibbonFinTexture(state.skin);
+        eelBodyMat.needsUpdate = true; finMat.needsUpdate = true;
+        document.querySelectorAll('[data-skin]').forEach(btn => btn.classList.toggle('active', btn === b));
+        updateStatus();
+      });
+    });
+
+    document.querySelectorAll('[data-bg]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.bg = b.dataset.bg;
+        if (state.bg === 'kolam') {
+          scene.background.set('#132220'); scene.fog.color.set('#132220');
+          studioGroup.visible = false; bubbles.visible = state.bubbles;
+        } else {
+          scene.background.set('#222625'); scene.fog.color.set('#222625');
+          studioGroup.visible = true; bubbles.visible = false;
+        }
+        document.querySelectorAll('[data-bg]').forEach(btn => btn.classList.toggle('active', btn === b));
+      });
+    });
+
+    document.getElementById('slider-speed').addEventListener('input', (e) => {
+      state.speed = parseFloat(e.target.value);
+      document.getElementById('val-speed').textContent = state.speed.toFixed(2) + '×';
+    });
+    document.getElementById('slider-amp').addEventListener('input', (e) => {
+      state.amp = parseFloat(e.target.value);
+      document.getElementById('val-amp').textContent = state.amp.toFixed(2) + '×';
+    });
+    document.getElementById('toggle-bubbles').addEventListener('change', (e) => {
+      state.bubbles = e.target.checked;
+      bubbles.visible = state.bubbles && state.bg === 'kolam';
+    });
+    document.getElementById('toggle-rotate').addEventListener('change', (e) => {
+      state.autoRotate = e.target.checked;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); setPaused(!state.paused); }
+      else if (e.key === 'r' || e.key === 'R') resetCamera();
+    });
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ---------------------------------------------------------------------------
+    // Animation Loop
+    // ---------------------------------------------------------------------------
+    let simTime = 0, lastNow = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+      if (!state.paused) simTime += dt * state.speed;
+
+      let phase = simTime * 4.2, amp = state.amp, coil = 0;
+      if (state.mode === 'berenang') {
+        eelRoot.position.set(0, Math.sin(simTime * 1.4) * 0.14, 0);
+        eelRoot.rotation.set(0, 0, Math.sin(simTime * 0.9) * 0.06);
+      } else if (state.mode === 'cepat') {
+        phase = simTime * 9.8; amp = state.amp * 1.3;
+        eelRoot.position.set(Math.sin(simTime * 2.2) * 0.25, Math.sin(simTime * 2.5) * 0.12, 0);
+        eelRoot.rotation.set(0, Math.sin(simTime * 1.8) * 0.14, 0);
+      } else if (state.mode === 'melilit') {
+        phase = simTime * 3.8; coil = 1.0;
+        eelRoot.position.set(0, Math.sin(simTime * 1.4) * 0.12, 0);
+        eelRoot.rotation.set(-0.22, simTime * 0.45, 0.25);
+      } else if (state.mode === 'lompat') {
+        const lt = (simTime * 0.85) % 1.0;
+        phase = simTime * 6.8; coil = 0.85;
+        eelRoot.position.set(0, Math.sin(lt * Math.PI) * 1.5 - 0.5, 0);
+        eelRoot.rotation.set(Math.cos(lt * Math.PI) * -0.85, 0, 0.22);
+      } else if (state.mode === 'diam') {
+        phase = 0.8; amp = 0.08 * state.amp; coil = 1.0;
+        eelRoot.position.set(0, 0, 0);
+        eelRoot.rotation.set(-0.32, 0.25, 0.28);
+      }
+
+      deformGeometry(eelBodyGeo, phase, amp, coil);
+      deformGeometry(dorsalFinGeo, phase, amp, coil);
+      deformGeometry(ventralFinGeo, phase, amp, coil);
+
+      // Lock head & pectoral fins cleanly to animated spine
+      const hOff = spineOffset(0.06, phase, amp, coil);
+      headGroup.position.set(hOff.x, hOff.y, 0);
+      const pOff = spineOffset(0.18, phase, amp, coil);
+      pecPivots.forEach(p => {
+        p.grp.position.x = p.side * 0.19 + pOff.x;
+        p.grp.position.y = -0.05 + pOff.y;
+        p.grp.rotation.y = p.side * (Math.sin(phase * 0.9) * 0.22 * amp);
+      });
+
+      if (bubbles.visible && !state.paused) {
+        const bp = bGeo.attributes.position.array;
+        for (let i = 0; i < bCount; i++) {
+          bp[i * 3 + 1] += bSpeed[i] * dt * 0.8;
+          if (bp[i * 3 + 1] > 3.2) bp[i * 3 + 1] = -2.2;
+        }
+        bGeo.attributes.position.needsUpdate = true;
+      }
+
+      if (state.autoRotate && !isDragging) camState.targetTheta += dt * 0.35;
+
+      const damp = 1.0 - Math.exp(-dt * 8.0);
+      camState.theta += (camState.targetTheta - camState.theta) * damp;
+      camState.phi += (camState.targetPhi - camState.phi) * damp;
+      camState.radius += (camState.targetRadius - camState.radius) * damp;
+
+      camera.position.set(
+        camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta),
+        camState.lookY + camState.radius * Math.cos(camState.phi),
+        camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta)
+      );
+      camera.lookAt(0, camState.lookY, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  })();
+  </script>
+</body>
+</html>

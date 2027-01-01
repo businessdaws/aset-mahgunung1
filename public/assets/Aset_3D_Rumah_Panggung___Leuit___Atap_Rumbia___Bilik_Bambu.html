@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aset 3D Rumah Panggung / Leuit — Atap Rumbia &amp; Bilik Bambu</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #1b221c;
+      color: #f3f0ea;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+
+    .glass-panel {
+      background: rgba(20, 25, 21, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(235, 218, 182, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+      color: #f3f0ea;
+    }
+    .subtle-text { color: rgba(234, 226, 210, 0.72); }
+
+    .preset-btn {
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    }
+    .preset-btn.active {
+      background: #d8a657;
+      color: #1c1912;
+      font-weight: 600;
+      box-shadow: 0 2px 10px rgba(216, 166, 87, 0.35);
+    }
+
+    .seg-btn {
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+    }
+    .seg-btn.active {
+      background: rgba(216, 166, 87, 0.22);
+      border-color: rgba(216, 166, 87, 0.75);
+      color: #f5d292;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(220, 204, 174, 0.26);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #e2b465;
+      border: 2px solid #182019;
+      cursor: pointer;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.4);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #e2b465;
+      border: 2px solid #182019;
+      cursor: pointer;
+    }
+    .drawer-scroll::-webkit-scrollbar { width: 4px; }
+    .drawer-scroll::-webkit-scrollbar-thumb {
+      background: rgba(220, 204, 174, 0.28);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Tampilan 3D rumah panggung tradisional interaktif"></div>
+
+  <!-- Top Bar -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+    <div class="glass-panel pointer-events-auto rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-full flex items-center justify-center border border-amber-400/40 bg-amber-500/15 text-amber-300 shrink-0">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12L12 4l9 8" />
+          <path d="M6 12l1 7h10l1-7" />
+          <path d="M10 19v-4h4v4" />
+        </svg>
+      </div>
+      <div class="leading-tight">
+        <div class="text-sm font-semibold tracking-tight whitespace-nowrap">Rumah Panggung 3D</div>
+        <div class="text-[11px] subtle-text hidden sm:block whitespace-nowrap" id="status-label">Bilik Bambu · Atap Rumbia</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-reset" title="Reset Kamera (R)" aria-label="Reset kamera"
+        class="glass-panel w-9 h-9 rounded-full flex items-center justify-center hover:opacity-90 active:scale-95 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+
+      <button id="btn-toggle-panel" aria-expanded="false" aria-controls="control-panel"
+        class="glass-panel h-9 px-3.5 rounded-full flex items-center gap-1.5 text-xs font-medium hover:opacity-90 active:scale-95 transition">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+          <circle cx="9" cy="7" r="2" fill="currentColor" />
+          <circle cx="15" cy="12" r="2" fill="currentColor" />
+          <circle cx="10" cy="17" r="2" fill="currentColor" />
+        </svg>
+        <span>Kontrol</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Collapsible Control Drawer -->
+  <aside id="control-panel"
+    class="glass-panel fixed top-14 right-3 z-20 w-[268px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-128px)] overflow-y-auto drawer-scroll rounded-2xl p-4 hidden">
+    <div class="space-y-4 text-xs">
+      <!-- Ground Mode -->
+      <div>
+        <div class="text-[11px] font-medium subtle-text mb-1.5 uppercase tracking-wider">Alas Tampilan</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button data-ground="hutan" class="seg-btn active rounded-lg border border-white/15 py-1.5 text-center font-medium">Tanah Hutan</button>
+          <button data-ground="studio" class="seg-btn rounded-lg border border-white/15 py-1.5 text-center font-medium">Studio Grid</button>
+        </div>
+      </div>
+
+      <!-- Sliders -->
+      <div class="space-y-3 pt-1 border-t border-white/10">
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Bukaan Pintu</span>
+            <span id="val-door" class="font-semibold tabular-nums">0°</span>
+          </div>
+          <input id="slider-door" type="range" min="0" max="115" step="1" value="0" />
+        </div>
+
+        <div>
+          <div class="flex justify-between mb-1">
+            <span class="subtle-text">Cahaya Dalam</span>
+            <span id="val-lamp" class="font-semibold tabular-nums">Auto</span>
+          </div>
+          <input id="slider-lamp" type="range" min="0" max="2.5" step="0.1" value="1.2" />
+        </div>
+      </div>
+
+      <!-- Toggles -->
+      <div class="space-y-2 pt-2 border-t border-white/10">
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Putar Otomatis</span>
+          <input id="toggle-rotate" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Tangga Kayu</span>
+          <input id="toggle-ladder" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" checked />
+        </label>
+        <label class="flex items-center justify-between cursor-pointer py-0.5">
+          <span>Rumput &amp; Batu</span>
+          <input id="toggle-yard" type="checkbox" class="accent-amber-400 w-4 h-4 rounded" checked />
+        </label>
+      </div>
+
+      <div class="pt-2 border-t border-white/10 text-[11px] subtle-text leading-relaxed">
+        Geser untuk putar 360°, gulir/cubit untuk zoom. Tekan <span class="font-semibold text-white/90">Spasi</span> untuk buka/tutup pintu atau <span class="font-semibold text-white/90">R</span> untuk reset kamera.
+      </div>
+    </div>
+  </aside>
+
+  <!-- Bottom Action Bar -->
+  <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100vw-20px)]">
+    <div class="glass-panel rounded-full p-1.5 flex items-center gap-1 overflow-x-auto">
+      <button id="btn-door" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Buka Pintu</button>
+      <button data-light="siang" class="preset-btn active px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Siang</button>
+      <button data-light="senja" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Senja</button>
+      <button data-light="malam" class="preset-btn px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap">Malam</button>
+    </div>
+  </nav>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // ---------------------------------------------------------------------------
+    // State
+    // ---------------------------------------------------------------------------
+    const state = {
+      light: 'siang',
+      ground: 'hutan',
+      doorOpen: false,
+      doorTargetDeg: 0,
+      doorCurrentDeg: 0,
+      lampIntensity: 1.2,
+      autoRotate: false,
+      showLadder: true,
+      showYard: true
+    };
+
+    // ---------------------------------------------------------------------------
+    // Renderer, Scene, Camera
+    // ---------------------------------------------------------------------------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#1d261f');
+    scene.fog = new THREE.Fog('#1d261f', 14, 34);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
+
+    // Lights
+    const hemiLight = new THREE.HemisphereLight('#d9e8cf', '#3c2e1f', 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff2d2', 1.55);
+    sunLight.position.set(6.5, 9.2, 6.8);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 28;
+    sunLight.shadow.camera.left = -5.5;
+    sunLight.shadow.camera.right = 5.5;
+    sunLight.shadow.camera.top = 6;
+    sunLight.shadow.camera.bottom = -4;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight('#9ec7a6', 0.48);
+    rimLight.position.set(-6.0, 4.0, -5.5);
+    scene.add(rimLight);
+
+    // Warm interior hearth/lantern light shining out when door opens
+    const interiorLight = new THREE.PointLight('#ffaa44', 0.0, 6.5, 1.8);
+    interiorLight.position.set(-0.08, 1.95, 0.55);
+    scene.add(interiorLight);
+
+    // ---------------------------------------------------------------------------
+    // Procedural Canvas Textures
+    // ---------------------------------------------------------------------------
+    // 1. Woven Bamboo Bilik (Gedek)
+    function makeBilikTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#c8a165';
+      ctx.fillRect(0, 0, 256, 256);
+
+      const cell = 16;
+      for (let y = 0; y < 256; y += cell) {
+        for (let x = 0; x < 256; x += cell) {
+          const isH = ((x / cell) + (y / cell)) % 2 === 0;
+          if (isH) {
+            ctx.fillStyle = '#d8b67b';
+            ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+            // Horizontal bamboo split striations
+            for (let sy = 2; sy < cell - 2; sy += 4) {
+              ctx.fillStyle = 'rgba(116, 82, 42, 0.34)';
+              ctx.fillRect(x + 1, y + sy, cell - 2, 1.5);
+            }
+          } else {
+            ctx.fillStyle = '#b98f54';
+            ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+            for (let sx = 2; sx < cell - 2; sx += 4) {
+              ctx.fillStyle = 'rgba(98, 68, 34, 0.36)';
+              ctx.fillRect(x + sx, y + 1, 1.5, cell - 2);
+            }
+          }
+          // Subtle bevel border shadow
+          ctx.strokeStyle = 'rgba(72, 48, 22, 0.42)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1.6, 1.2);
+      return tex;
+    }
+
+    // 2. Warm Wood Plank Texture (vertical planks)
+    function makeWoodPlankTexture(baseHex, repeatX, repeatY) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 256, 256);
+
+      const planks = 6;
+      const pw = 256 / planks;
+      for (let i = 0; i < planks; i++) {
+        const px = i * pw;
+        const lum = (Math.random() - 0.5) * 20;
+        ctx.fillStyle = lum > 0 ? `rgba(255,224,175,${lum / 255})` : `rgba(38,22,10,${-lum / 255})`;
+        ctx.fillRect(px, 0, pw, 256);
+
+        // Grain streaks
+        for (let g = 0; g < 26; g++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(65,40,18,0.22)' : 'rgba(235,190,128,0.16)';
+          ctx.fillRect(px + Math.random() * (pw - 2), 0, 1 + Math.random() * 2, 256);
+        }
+        // Plank seam
+        ctx.fillStyle = 'rgba(42,26,12,0.62)';
+        ctx.fillRect(px, 0, 2, 256);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX || 1, repeatY || 1);
+      return tex;
+    }
+
+    // 3. Layered Thatch Roof (Atap Rumbia / Ijuk)
+    function makeThatchTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#7e5a33';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Horizontal overlapping shingle/thatch tiers
+      const tiers = 10;
+      const th = 512 / tiers;
+      for (let t = 0; t < tiers; t++) {
+        const y0 = t * th;
+        const g = ctx.createLinearGradient(0, y0, 0, y0 + th);
+        g.addColorStop(0, '#4f361e');
+        g.addColorStop(0.28, '#966d3e');
+        g.addColorStop(0.75, '#b88a50');
+        g.addColorStop(1, '#614323');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, y0, 512, th);
+
+        // Dense straw strands running downward
+        for (let s = 0; s < 320; s++) {
+          const sx = Math.random() * 512;
+          const sy = y0 - 8 + Math.random() * 14;
+          const sl = th * (0.75 + Math.random() * 0.55);
+          const tilt = (Math.random() - 0.5) * 9;
+          const palette = ['#c99e60', '#a97d46', '#7b5832', '#d7b272', '#5b3f22'];
+          ctx.strokeStyle = palette[Math.floor(Math.random() * palette.length)];
+          ctx.lineWidth = 1.2 + Math.random() * 1.8;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(sx + tilt, sy + sl);
+          ctx.stroke();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2.2, 1.3);
+      return tex;
+    }
+
+    const bilikTex = makeBilikTexture();
+    const woodDarkTex = makeWoodPlankTexture('#6d4b2e', 1.2, 1.0);
+    const woodWarmTex = makeWoodPlankTexture('#9a6e42', 1.5, 1.0);
+    const thatchTex = makeThatchTexture();
+
+    const bilikMat = new THREE.MeshStandardMaterial({ map: bilikTex, roughness: 0.88, metalness: 0.02 });
+    const frameWoodMat = new THREE.MeshStandardMaterial({ map: woodDarkTex, roughness: 0.82, metalness: 0.03 });
+    const plankWoodMat = new THREE.MeshStandardMaterial({ map: woodWarmTex, roughness: 0.80, metalness: 0.03 });
+    const thatchMat = new THREE.MeshStandardMaterial({ map: thatchTex, bumpMap: thatchTex, bumpScale: 0.06, roughness: 0.96, metalness: 0.01, side: THREE.DoubleSide });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#7a7870', roughness: 0.92, metalness: 0.04, flatShading: true });
+    const ropeMat = new THREE.MeshStandardMaterial({ color: '#5c4129', roughness: 0.94, metalness: 0.02 });
+    const bambooMat = new THREE.MeshStandardMaterial({ color: '#c49d5e', roughness: 0.72, metalness: 0.03 });
+    const interiorMat = new THREE.MeshStandardMaterial({ color: '#2b1c10', roughness: 0.95 });
+
+    // Helper: create beam between two 3D points
+    function addBeam(parent, p1, p2, rTop, rBot, mat) {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      const geo = new THREE.CylinderGeometry(rTop, rBot, len, 8);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+      mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    // Helper: build quad/trapezoid face cleanly from 4 corners
+    function makeQuadMesh(p0, p1, p2, p3, mat, uvScaleX, uvScaleY) {
+      const geo = new THREE.BufferGeometry();
+      const verts = new Float32Array([
+        p0.x, p0.y, p0.z,
+        p1.x, p1.y, p1.z,
+        p2.x, p2.y, p2.z,
+        p3.x, p3.y, p3.z
+      ]);
+      const sx = uvScaleX || 1, sy = uvScaleY || 1;
+      const uvs = new Float32Array([0, 0, sx, 0, sx, sy, 0, sy]);
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);
+      geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, mat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    }
+
+    // ---------------------------------------------------------------------------
+    // House Group (Rumah Panggung / Leuit)
+    // ---------------------------------------------------------------------------
+    const house = new THREE.Group();
+    scene.add(house);
+
+    // 1. Foundation Stone Footings (Batu Umpak), Stilts & Rat-Guard Discs (Gelebeg)
+    const stiltXs = [-1.06, 0.0, 1.06];
+    const stiltZs = [-1.22, 0.0, 1.22];
+
+    for (const sx of stiltXs) {
+      for (const sz of stiltZs) {
+        // Sculpted river stone footing
+        const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 1), stoneMat);
+        stone.scale.set(1.08, 0.56, 1.05);
+        stone.position.set(sx, 0.11, sz);
+        stone.rotation.y = (sx + sz) * 1.4;
+        stone.castShadow = true;
+        stone.receiveShadow = true;
+        house.add(stone);
+
+        // Wooden round stilt column
+        const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 0.86, 12), frameWoodMat);
+        stilt.position.set(sx, 0.62, sz);
+        stilt.castShadow = true;
+        stilt.receiveShadow = true;
+        house.add(stilt);
+
+        // Iconic wooden rat-guard disc (gelebeg)
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.25, 0.055, 18), plankWoodMat);
+        disc.position.set(sx, 0.66, sz);
+        disc.castShadow = true;
+        disc.receiveShadow = true;
+        house.add(disc);
+      }
+    }
+
+    // 2. Under-deck structural beams
+    for (const sz of stiltZs) {
+      const beamX = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.14, 0.14), frameWoodMat);
+      beamX.position.set(0, 1.09, sz);
+      beamX.castShadow = true;
+      beamX.receiveShadow = true;
+      house.add(beamX);
+    }
+    for (const sx of stiltXs) {
+      const beamZ = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 3.28), frameWoodMat);
+      beamZ.position.set(sx, 1.15, 0.18);
+      beamZ.castShadow = true;
+      beamZ.receiveShadow = true;
+      house.add(beamZ);
+    }
+
+    // 3. Raised Wooden Plank Deck (with front porch ledge)
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.10, 3.48), plankWoodMat);
+    deck.position.set(0, 1.24, 0.18);
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    house.add(deck);
+
+    // Front porch plank edge trim
+    const deckTrim = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.07, 0.09), frameWoodMat);
+    deckTrim.position.set(0, 1.25, 1.92);
+    house.add(deckTrim);
+
+    // 4. Slanted Bamboo/Wood Ladder (Tangga)
+    const ladderGroup = new THREE.Group();
+    house.add(ladderGroup);
+    const lX = -0.18;
+    const lHalfW = 0.27;
+    const lBotZ = 2.66;
+    const lTopZ = 1.90;
+    const lBotY = 0.0;
+    const lTopY = 1.32;
+
+    addBeam(ladderGroup, new THREE.Vector3(lX - lHalfW, lBotY, lBotZ), new THREE.Vector3(lX - lHalfW, lTopY, lTopZ), 0.048, 0.052, plankWoodMat);
+    addBeam(ladderGroup, new THREE.Vector3(lX + lHalfW, lBotY, lBotZ), new THREE.Vector3(lX + lHalfW, lTopY, lTopZ), 0.048, 0.052, plankWoodMat);
+    for (let i = 1; i <= 5; i++) {
+      const t = i / 6;
+      const ry = lBotY + (lTopY - lBotY) * t;
+      const rz = lBotZ + (lTopZ - lBotZ) * t + 0.02;
+      addBeam(ladderGroup, new THREE.Vector3(lX - lHalfW - 0.06, ry, rz), new THREE.Vector3(lX + lHalfW + 0.06, ry, rz), 0.036, 0.036, bambooMat);
+    }
+
+    // 5. Flared Woven-Bamboo Body (Dinding Bilik)
+    const yBot = 1.29;
+    const yTop = 2.68;
+    const bX = 1.12, tX = 1.28;      // X outward flare
+    const bZf = 1.22, tZf = 1.34;    // front Z flare
+    const bZb = -1.32, tZb = -1.44;  // back Z flare
+
+    const pFLb = new THREE.Vector3(-bX, yBot, bZf);
+    const pFRb = new THREE.Vector3( bX, yBot, bZf);
+    const pBLb = new THREE.Vector3(-bX, yBot, bZb);
+    const pBRb = new THREE.Vector3( bX, yBot, bZb);
+
+    const pFLt = new THREE.Vector3(-tX, yTop, tZf);
+    const pFRt = new THREE.Vector3( tX, yTop, tZf);
+    const pBLt = new THREE.Vector3(-tX, yTop, tZb);
+    const pBRt = new THREE.Vector3( tX, yTop, tZb);
+
+    // Side & Back woven bilik walls
+    house.add(makeQuadMesh(pFRb, pBRb, pBRt, pFRt, bilikMat, 1.3, 1.0)); // Right
+    house.add(makeQuadMesh(pBLb, pFLb, pFLt, pBLt, bilikMat, 1.3, 1.0)); // Left
+    house.add(makeQuadMesh(pBRb, pBLb, pBLt, pBRt, bilikMat, 1.2, 1.0)); // Back
+
+    // Front wall left & right panels + header above door opening
+    const doorXMin = -0.50;
+    const doorXMax = 0.14;
+    const doorH = 1.06;
+    const doorFrac = doorH / (yTop - yBot);
+    const zDoorBot = bZf;
+    const zDoorTop = bZf + (tZf - bZf) * doorFrac;
+
+    const pD1b = new THREE.Vector3(doorXMin, yBot, zDoorBot);
+    const pD2b = new THREE.Vector3(doorXMax, yBot, zDoorBot);
+    const pD1m = new THREE.Vector3(doorXMin, yBot + doorH, zDoorTop);
+    const pD2m = new THREE.Vector3(doorXMax, yBot + doorH, zDoorTop);
+    const pD1t = new THREE.Vector3(doorXMin, yTop, tZf);
+    const pD2t = new THREE.Vector3(doorXMax, yTop, tZf);
+
+    house.add(makeQuadMesh(pFLb, pD1b, pD1t, pFLt, bilikMat, 0.4, 1.0)); // Front-left
+    house.add(makeQuadMesh(pD2b, pFRb, pFRt, pD2t, bilikMat, 0.5, 1.0)); // Front-right
+    house.add(makeQuadMesh(pD1m, pD2m, pD2t, pD1t, bilikMat, 0.4, 0.3)); // Above door
+
+    // Dark recessed interior box visible when door swings open
+    const innerBox = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.32, 2.2), new THREE.MeshStandardMaterial({ color: '#24180f', roughness: 0.96, side: THREE.BackSide }));
+    innerBox.position.set(0, 1.98, -0.05);
+    house.add(innerBox);
+
+    // Warm interior lantern glow plane (appears bright at Malam / when door opens)
+    const glowDisc = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 12, 10),
+      new THREE.MeshBasicMaterial({ color: '#ffcb73' })
+    );
+    glowDisc.position.set(-0.18, 2.15, 0.55);
+    house.add(glowDisc);
+
+    // Structural Corner Posts & Horizontal Timber Framing
+    addBeam(house, pFLb, pFLt, 0.068, 0.068, frameWoodMat);
+    addBeam(house, pFRb, pFRt, 0.068, 0.068, frameWoodMat);
+    addBeam(house, pBLb, pBLt, 0.068, 0.068, frameWoodMat);
+    addBeam(house, pBRb, pBRt, 0.068, 0.068, frameWoodMat);
+
+    // Middle vertical framing ribs on side & back walls
+    addBeam(house, new THREE.Vector3(bX + 0.01, yBot, -0.05), new THREE.Vector3(tX + 0.01, yTop, -0.05), 0.048, 0.048, frameWoodMat);
+    addBeam(house, new THREE.Vector3(-bX - 0.01, yBot, -0.05), new THREE.Vector3(-tX - 0.01, yTop, -0.05), 0.048, 0.048, frameWoodMat);
+    addBeam(house, new THREE.Vector3(0, yBot, bZb - 0.01), new THREE.Vector3(0, yTop, tZb - 0.01), 0.048, 0.048, frameWoodMat);
+
+    // Horizontal middle belt rail on all 4 walls
+    const ym = (yBot + yTop) * 0.5 + 0.08;
+    const xm = (bX + tX) * 0.5 + 0.01;
+    const zfm = bZf + (tZf - bZf) * 0.55 + 0.01;
+    const zbm = bZb + (tZb - bZb) * 0.55 - 0.01;
+    addBeam(house, new THREE.Vector3(-xm, ym, zfm), new THREE.Vector3(doorXMin, ym, zfm), 0.042, 0.042, frameWoodMat);
+    addBeam(house, new THREE.Vector3(doorXMax, ym, zfm), new THREE.Vector3(xm, ym, zfm), 0.042, 0.042, frameWoodMat);
+    addBeam(house, new THREE.Vector3(xm, ym, zfm), new THREE.Vector3(xm, ym, zbm), 0.044, 0.044, frameWoodMat);
+    addBeam(house, new THREE.Vector3(-xm, ym, zfm), new THREE.Vector3(-xm, ym, zbm), 0.044, 0.044, frameWoodMat);
+    addBeam(house, new THREE.Vector3(-xm, ym, zbm), new THREE.Vector3(xm, ym, zbm), 0.044, 0.044, frameWoodMat);
+
+    // Door frame jambs & lintel
+    addBeam(house, pD1b, pD1t, 0.045, 0.045, frameWoodMat);
+    addBeam(house, pD2b, pD2t, 0.045, 0.045, frameWoodMat);
+    addBeam(house, pD1m, pD2m, 0.045, 0.045, frameWoodMat);
+
+    // 6. Hinged Wooden Plank Door (swings smoothly!)
+    const doorPivot = new THREE.Group();
+    doorPivot.position.set(doorXMin, yBot, (zDoorBot + zDoorTop) * 0.5);
+    house.add(doorPivot);
+
+    const doorW = doorXMax - doorXMin;
+    const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.02, doorH - 0.02, 0.055), plankWoodMat);
+    doorPanel.position.set(doorW * 0.5, doorH * 0.5, 0.02);
+    doorPanel.castShadow = true;
+    doorPanel.receiveShadow = true;
+    doorPivot.add(doorPanel);
+
+    // Horizontal door braces
+    for (const by of [0.22, doorH - 0.22]) {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.06, 0.08, 0.035), frameWoodMat);
+      brace.position.set(doorW * 0.5, by, 0.052);
+      doorPivot.add(brace);
+    }
+    // Curved wooden handle on right side of door
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 8, 16, Math.PI), frameWoodMat);
+    handle.position.set(doorW - 0.12, doorH * 0.48, 0.065);
+    handle.rotation.z = -Math.PI * 0.5;
+    doorPivot.add(handle);
+
+    // Tilt door frame slightly to match flared front wall angle
+    doorPivot.rotation.x = -Math.atan2(tZf - bZf, yTop - yBot);
+
+    // 7. Upper Gable Vertical Wooden Plank Triangles (Front & Back)
+    const peakY = 4.24;
+    function addGableWall(zPos, flip) {
+      const geo = new THREE.BufferGeometry();
+      const verts = flip
+        ? new Float32Array([ tX, yTop, zPos, -tX, yTop, zPos, 0, peakY, zPos ])
+        : new Float32Array([ -tX, yTop, zPos, tX, yTop, zPos, 0, peakY, zPos ]);
+      const uvs = new Float32Array([ 0, 0, 1.4, 0, 0.7, 1.2 ]);
+      geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, plankWoodMat);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      house.add(m);
+
+      // Collar tie beam across mid gable
+      const midY = yTop + (peakY - yTop) * 0.56;
+      const halfSpan = tX * (1 - 0.56);
+      const zOff = flip ? -0.04 : 0.04;
+      addBeam(house, new THREE.Vector3(-halfSpan, midY, zPos + zOff), new THREE.Vector3(halfSpan, midY, zPos + zOff), 0.055, 0.055, frameWoodMat);
+      // Base gable beam
+      addBeam(house, new THREE.Vector3(-tX - 0.06, yTop, zPos + zOff), new THREE.Vector3(tX + 0.06, yTop, zPos + zOff), 0.065, 0.065, frameWoodMat);
+      // Gable rafters
+      addBeam(house, new THREE.Vector3(-tX - 0.08, yTop - 0.04, zPos + zOff), new THREE.Vector3(0, peakY + 0.04, zPos + zOff), 0.055, 0.055, frameWoodMat);
+      addBeam(house, new THREE.Vector3(tX + 0.08, yTop - 0.04, zPos + zOff), new THREE.Vector3(0, peakY + 0.04, zPos + zOff), 0.055, 0.055, frameWoodMat);
+    }
+    addGableWall(tZf, false);
+    addGableWall(tZb, true);
+
+    // 8. Steep Gabled Thatch Roof (Atap Rumbia) with curved eaves sweep!
+    function buildRoofSlope(side) {
+      // side = 1 (right), -1 (left)
+      const zMin = -1.78;
+      const zMax = 1.78;
+      const segsU = 10; // down the slope
+      const segsV = 12; // along length
+
+      const geo = new THREE.PlaneGeometry(1, 1, segsV, segsU);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const u = 0.5 - pos.getY(i); // 0 = ridge peak, 1 = eave bottom
+        const v = pos.getX(i) + 0.5; // 0 = back, 1 = front
+
+        // Gentle concave sweep typical of Sundanese thatch roofs
+        const x = side * (u * 1.94);
+        const y = peakY + 0.08 - Math.pow(u, 0.90) * 2.04;
+        // Slight irregular fringe wiggle right at bottom eave edge
+        const eaveWiggle = u > 0.9 ? (Math.sin(v * 38.0 + side * 2.0) * 0.045) : 0.0;
+        const z = zMin + (zMax - zMin) * v;
+        pos.setXYZ(i, x, y + eaveWiggle * 0.6, z + (u > 0.9 ? (side * 0.0) : 0));
+      }
+      geo.computeVertexNormals();
+
+      const slope = new THREE.Mesh(geo, thatchMat);
+      slope.castShadow = true;
+      slope.receiveShadow = true;
+      house.add(slope);
+
+      // Thick layered lower thatch fringe skirt along eave edge
+      const fringeGeo = new THREE.PlaneGeometry(zMax - zMin, 0.34, 24, 1);
+      const fPos = fringeGeo.attributes.position;
+      for (let i = 0; i < fPos.count; i++) {
+        const fx = fPos.getX(i);
+        const fy = fPos.getY(i);
+        if (fy < 0) {
+          fPos.setY(i, fy - Math.abs(Math.sin(fx * 11.5 + side)) * 0.14);
+        }
+      }
+      fringeGeo.computeVertexNormals();
+      const fringe = new THREE.Mesh(fringeGeo, thatchMat);
+      fringe.position.set(side * 1.90, peakY - 1.96, 0);
+      fringe.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      fringe.rotation.x = 0.58;
+      house.add(fringe);
+    }
+    buildRoofSlope(1);
+    buildRoofSlope(-1);
+
+    // Front doorway awning thatch canopy (emperan depan)
+    const awningGeo = new THREE.BoxGeometry(2.88, 0.16, 0.88);
+    const awning = new THREE.Mesh(awningGeo, thatchMat);
+    awning.position.set(0, 2.58, 1.66);
+    awning.rotation.x = 0.44;
+    awning.castShadow = true;
+    awning.receiveShadow = true;
+    house.add(awning);
+
+    // Front awning bottom shaggy fringe edge
+    const awnFringeGeo = new THREE.PlaneGeometry(2.86, 0.24, 20, 1);
+    const afp = awnFringeGeo.attributes.position;
+    for (let i = 0; i < afp.count; i++) {
+      if (afp.getY(i) < 0) {
+        afp.setY(i, afp.getY(i) - Math.abs(Math.sin(afp.getX(i) * 14.0)) * 0.09);
+      }
+    }
+    awnFringeGeo.computeVertexNormals();
+    const awnFringe = new THREE.Mesh(awnFringeGeo, thatchMat);
+    awnFringe.position.set(0, 2.38, 2.08);
+    awnFringe.rotation.x = 0.28;
+    house.add(awnFringe);
+
+    // Heavy Ridge Log (Bubungan), Bamboo Hold-Down Poles & Curved Bindings
+    addBeam(house, new THREE.Vector3(0, peakY + 0.12, -1.84), new THREE.Vector3(0, peakY + 0.12, 1.84), 0.11, 0.11, frameWoodMat);
+    // Two parallel bamboo poles flanking ridge peak
+    addBeam(house, new THREE.Vector3(0.28, peakY - 0.10, -1.82), new THREE.Vector3(0.28, peakY - 0.10, 1.82), 0.042, 0.042, bambooMat);
+    addBeam(house, new THREE.Vector3(-0.28, peakY - 0.10, -1.82), new THREE.Vector3(-0.28, peakY - 0.10, 1.82), 0.042, 0.042, bambooMat);
+
+    // 6 draped saddle bindings along the ridge
+    for (let i = 0; i < 6; i++) {
+      const z = -1.45 + (i / 5) * 2.90;
+      const strapCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.34, peakY - 0.22, z),
+        new THREE.Vector3(-0.18, peakY + 0.14, z),
+        new THREE.Vector3(0.0, peakY + 0.24, z),
+        new THREE.Vector3(0.18, peakY + 0.14, z),
+        new THREE.Vector3(0.34, peakY - 0.22, z)
+      ]);
+      const strap = new THREE.Mesh(new THREE.TubeGeometry(strapCurve, 14, 0.032, 7, false), ropeMat);
+      strap.castShadow = true;
+      house.add(strap);
+    }
+
+    // ---------------------------------------------------------------------------
+    // Ground Modes (Forest Clearing vs Studio Grid)
+    // ---------------------------------------------------------------------------
+    const forestGroup = new THREE.Group();
+    scene.add(forestGroup);
+
+    const yardMound = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.8, 4.1, 0.24, 56),
+      new THREE.MeshStandardMaterial({ color: '#3b4e2b', roughness: 0.94 })
+    );
+    yardMound.position.y = -0.12;
+    yardMound.receiveShadow = true;
+    forestGroup.add(yardMound);
+
+    const dirtUnder = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.35, 2.55, 0.02, 40),
+      new THREE.MeshStandardMaterial({ color: '#4d3e2b', roughness: 0.96 })
+    );
+    dirtUnder.position.set(0, 0.002, 0.2);
+    dirtUnder.receiveShadow = true;
+    forestGroup.add(dirtUnder);
+
+    const yardDetailsGroup = new THREE.Group();
+    scene.add(yardDetailsGroup);
+
+    // Stepping stones leading from ladder front
+    for (let i = 0; i < 3; i++) {
+      const st = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24 - i * 0.03, 1), stoneMat);
+      st.scale.set(1.25, 0.22, 0.85);
+      st.position.set(-0.18 + (i % 2 === 0 ? 0.08 : -0.06), 0.02, 3.05 + i * 0.56);
+      st.receiveShadow = true;
+      yardDetailsGroup.add(st);
+    }
+
+    // Perimeter grass tufts
+    const bladeGeo = new THREE.ConeGeometry(0.035, 0.34, 4);
+    bladeGeo.translate(0, 0.17, 0);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: '#4f7d32', roughness: 0.88, side: THREE.DoubleSide });
+    const rng = (() => {
+      let s = 4242;
+      return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    })();
+    for (let i = 0; i < 95; i++) {
+      const a = rng() * Math.PI * 2;
+      const r = 2.0 + rng() * 1.55;
+      const bx = Math.cos(a) * r;
+      const bz = Math.sin(a) * r;
+      if (Math.abs(bx + 0.18) < 0.6 && bz > 1.8 && bz < 3.4) continue;
+      const b = new THREE.Mesh(bladeGeo, bladeMat);
+      b.position.set(bx, -0.01, bz);
+      b.scale.set(0.8 + rng() * 0.7, 0.55 + rng() * 1.0, 0.8 + rng() * 0.7);
+      b.rotation.set((rng() - 0.5) * 0.35, rng() * Math.PI * 2, (rng() - 0.5) * 0.35);
+      b.receiveShadow = true;
+      yardDetailsGroup.add(b);
+    }
+
+    // Studio Grid Floor
+    const studioGroup = new THREE.Group();
+    studioGroup.visible = false;
+    scene.add(studioGroup);
+
+    const grid = new THREE.GridHelper(12, 24, 0x5c6658, 0x323930);
+    grid.position.y = 0.001;
+    studioGroup.add(grid);
+
+    const studioFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(6.5, 48),
+      new THREE.MeshStandardMaterial({ color: '#242b26', roughness: 0.95 })
+    );
+    studioFloor.rotation.x = -Math.PI / 2;
+    studioFloor.receiveShadow = true;
+    studioGroup.add(studioFloor);
+
+    // ---------------------------------------------------------------------------
+    // Lighting Modes
+    // ---------------------------------------------------------------------------
+    const LIGHT_MODES = {
+      siang: { bg: '#1d261f', fog: '#1d261f', sun: '#fff2d2', sunInt: 1.55, sunPos: [6.5, 9.2, 6.8], hemi: 0.85, rim: '#9ec7a6', lampMult: 0.35 },
+      senja: { bg: '#261b16', fog: '#261b16', sun: '#ffaa5e', sunInt: 1.65, sunPos: [-7.5, 3.8, 4.2], hemi: 0.52, rim: '#ffcf96', lampMult: 1.15 },
+      malam: { bg: '#0d1318', fog: '#0d1318', sun: '#8cb6de', sunInt: 0.72, sunPos: [4.2, 7.8, -5.0], hemi: 0.30, rim: '#5b9991', lampMult: 2.15 }
+    };
+
+    function applyLightMode(name) {
+      const m = LIGHT_MODES[name];
+      if (!m) return;
+      state.light = name;
+      scene.background.set(m.bg);
+      scene.fog.color.set(m.fog);
+      sunLight.color.set(m.sun);
+      sunLight.intensity = m.sunInt;
+      sunLight.position.set(...m.sunPos);
+      hemiLight.intensity = m.hemi;
+      rimLight.color.set(m.rim);
+      document.querySelectorAll('[data-light]').forEach(b => b.classList.toggle('active', b.dataset.light === name));
+    }
+
+    // ---------------------------------------------------------------------------
+    // Smooth Custom Orbit Camera
+    // ---------------------------------------------------------------------------
+    const camState = {
+      theta: 0.68,
+      phi: 1.16,
+      radius: 8.6,
+      targetTheta: 0.68,
+      targetPhi: 1.16,
+      targetRadius: 8.6,
+      lookY: 2.05
+    };
+
+    function resetCamera() {
+      camState.targetTheta = 0.68;
+      camState.targetPhi = 1.16;
+      camState.targetRadius = 8.6;
+    }
+
+    let isDragging = false;
+    let lastX = 0, lastY = 0, pinchDist = 0;
+
+    container.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      camState.targetTheta -= dx * 0.0068;
+      camState.targetPhi = Math.max(0.28, Math.min(1.50, camState.targetPhi - dy * 0.0062));
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.targetRadius = Math.max(3.6, Math.min(18.0, camState.targetRadius + e.deltaY * 0.0055));
+    }, { passive: false });
+
+    container.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        isDragging = false;
+        pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      }
+    }, { passive: true });
+    container.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchDist > 0) {
+        const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        camState.targetRadius = Math.max(3.6, Math.min(18.0, camState.targetRadius - (d - pinchDist) * 0.018));
+        pinchDist = d;
+      }
+    }, { passive: true });
+    container.addEventListener('touchend', () => { pinchDist = 0; });
+    container.addEventListener('dblclick', resetCamera);
+
+    // ---------------------------------------------------------------------------
+    // UI Wiring
+    // ---------------------------------------------------------------------------
+    const panel = document.getElementById('control-panel');
+    const togglePanelBtn = document.getElementById('btn-toggle-panel');
+    togglePanelBtn.addEventListener('click', () => {
+      const open = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden');
+      togglePanelBtn.setAttribute('aria-expanded', String(open));
+    });
+
+    const btnDoor = document.getElementById('btn-door');
+    const sliderDoor = document.getElementById('slider-door');
+    const valDoor = document.getElementById('val-door');
+
+    function setDoorOpen(open) {
+      state.doorOpen = open;
+      state.doorTargetDeg = open ? 102 : 0;
+      sliderDoor.value = String(state.doorTargetDeg);
+      valDoor.textContent = state.doorTargetDeg + '°';
+      btnDoor.textContent = open ? 'Tutup Pintu' : 'Buka Pintu';
+      btnDoor.classList.toggle('active', open);
+    }
+    btnDoor.addEventListener('click', () => setDoorOpen(!state.doorOpen));
+
+    sliderDoor.addEventListener('input', (e) => {
+      const deg = parseInt(e.target.value, 10);
+      state.doorTargetDeg = deg;
+      state.doorOpen = deg > 15;
+      valDoor.textContent = deg + '°';
+      btnDoor.textContent = state.doorOpen ? 'Tutup Pintu' : 'Buka Pintu';
+      btnDoor.classList.toggle('active', state.doorOpen);
+    });
+
+    document.getElementById('slider-lamp').addEventListener('input', (e) => {
+      state.lampIntensity = parseFloat(e.target.value);
+      document.getElementById('val-lamp').textContent = state.lampIntensity.toFixed(1) + '×';
+    });
+
+    document.querySelectorAll('[data-light]').forEach(b => {
+      b.addEventListener('click', () => applyLightMode(b.dataset.light));
+    });
+
+    document.querySelectorAll('[data-ground]').forEach(b => {
+      b.addEventListener('click', () => {
+        state.ground = b.dataset.ground;
+        forestGroup.visible = state.ground === 'hutan';
+        studioGroup.visible = state.ground === 'studio';
+        yardDetailsGroup.visible = state.ground === 'hutan' && state.showYard;
+        document.querySelectorAll('[data-ground]').forEach(btn => btn.classList.toggle('active', btn === b));
+      });
+    });
+
+    document.getElementById('toggle-rotate').addEventListener('change', (e) => {
+      state.autoRotate = e.target.checked;
+    });
+    document.getElementById('toggle-ladder').addEventListener('change', (e) => {
+      state.showLadder = e.target.checked;
+      ladderGroup.visible = state.showLadder;
+    });
+    document.getElementById('toggle-yard').addEventListener('change', (e) => {
+      state.showYard = e.target.checked;
+      yardDetailsGroup.visible = state.showYard && state.ground === 'hutan';
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', resetCamera);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        setDoorOpen(!state.doorOpen);
+      } else if (e.key === 'r' || e.key === 'R') {
+        resetCamera();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ---------------------------------------------------------------------------
+    // Animation Loop
+    // ---------------------------------------------------------------------------
+    let simTime = 0;
+    let lastNow = performance.now();
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+      simTime += dt;
+
+      // Smooth door swing animation (opens outward to the left!)
+      state.doorCurrentDeg += (state.doorTargetDeg - state.doorCurrentDeg) * (1 - Math.exp(-dt * 7.5));
+      doorPivot.rotation.y = -state.doorCurrentDeg * (Math.PI / 180);
+
+      // Warm interior lantern flicker when door opens or at night
+      const doorRatio = Math.min(1, state.doorCurrentDeg / 75);
+      const lightCfg = LIGHT_MODES[state.light];
+      const flicker = 0.92 + Math.sin(simTime * 7.3) * 0.05 + Math.cos(simTime * 11.7) * 0.03;
+      interiorLight.intensity = lightCfg.lampMult * state.lampIntensity * (0.25 + doorRatio * 1.15) * flicker;
+
+      // Subtle breeze sway on yard grass tufts
+      if (yardDetailsGroup.visible) {
+        yardDetailsGroup.children.forEach((ch, idx) => {
+          if (idx >= 3) {
+            ch.rotation.z = Math.sin(simTime * 1.6 + idx * 0.4) * 0.06;
+          }
+        });
+      }
+
+      if (state.autoRotate && !isDragging) {
+        camState.targetTheta += dt * 0.30;
+      }
+
+      const camDamp = 1.0 - Math.exp(-dt * 8.5);
+      camState.theta += (camState.targetTheta - camState.theta) * camDamp;
+      camState.phi += (camState.targetPhi - camState.phi) * camDamp;
+      camState.radius += (camState.targetRadius - camState.radius) * camDamp;
+
+      camera.position.set(
+        camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta),
+        camState.lookY + camState.radius * Math.cos(camState.phi),
+        camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta)
+      );
+      camera.lookAt(0, camState.lookY, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  })();
+  </script>
+</body>
+</html>

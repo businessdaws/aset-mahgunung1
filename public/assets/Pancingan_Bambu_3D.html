@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Pancingan Bambu 3D</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141210;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f5efe6;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    .glass-panel {
+      background: rgba(24, 21, 18, 0.76);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 232, 194, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
+    }
+    .glass-panel-light {
+      background: rgba(248, 244, 236, 0.82);
+      color: #2b231b;
+      border-color: rgba(84, 62, 36, 0.16);
+      box-shadow: 0 10px 28px rgba(32, 24, 16, 0.16);
+    }
+    .pill-btn {
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 120ms ease;
+    }
+    .pill-btn:active { transform: scale(0.96); }
+    .pill-active {
+      background: linear-gradient(135deg, #d99b43, #b97524);
+      color: #19130b;
+      border-color: rgba(255, 224, 166, 0.45);
+      font-weight: 600;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 232, 194, 0.18);
+      outline: none;
+    }
+    .glass-panel-light input[type="range"] {
+      background: rgba(70, 52, 30, 0.2);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #e2a74f;
+      border: 2px solid #fff3df;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+    #controls-drawer {
+      transition: opacity 220ms ease, transform 220ms ease;
+    }
+    #controls-drawer.hidden-drawer {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px) scale(0.98);
+    }
+    .scrollbar-none::-webkit-scrollbar { display: none; }
+    .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Top Bar -->
+  <div class="fixed top-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
+    <div id="title-pill" class="glass-panel pointer-events-auto rounded-full px-4 py-2 flex items-center gap-2.5">
+      <span class="w-7 h-7 rounded-full flex items-center justify-center bg-amber-500/20 text-amber-400">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 19c2-7 8-13 15-14" />
+          <path d="M20 5v8a2.5 2.5 0 0 1-5 0v-1" />
+          <circle cx="8" cy="17" r="2" />
+        </svg>
+      </span>
+      <div class="leading-tight">
+        <div class="text-sm font-semibold tracking-wide">Pancingan Bambu 3D</div>
+        <div id="mode-subtitle" class="text-[11px] opacity-70">Joran klasik • Ril kayu &amp; pelampung</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="reset-cam-btn" title="Reset Kamera (R)" class="glass-panel pill-btn w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+      <button id="toggle-controls-btn" class="glass-panel pill-btn rounded-full px-3.5 py-2 text-xs font-medium flex items-center gap-2 hover:bg-white/10">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="18" x2="20" y2="18" />
+          <circle cx="8" cy="6" r="2" fill="currentColor" />
+          <circle cx="16" cy="12" r="2" fill="currentColor" />
+          <circle cx="10" cy="18" r="2" fill="currentColor" />
+        </svg>
+        <span>Kontrol</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Collapsible Controls Drawer -->
+  <div id="controls-drawer" class="glass-panel hidden-drawer fixed top-16 right-4 z-20 w-72 rounded-2xl p-4 space-y-4">
+    <div>
+      <div class="text-[11px] uppercase tracking-wider opacity-65 mb-2 font-semibold">Latar</div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button data-bg="dark" class="bg-btn pill-btn pill-active rounded-xl py-1.5 text-[11px] border border-white/10">Studio</button>
+        <button data-bg="water" class="bg-btn pill-btn rounded-xl py-1.5 text-[11px] border border-white/10 bg-white/5">Tepi Air</button>
+        <button data-bg="light" class="bg-btn pill-btn rounded-xl py-1.5 text-[11px] border border-white/10 bg-white/5">Terang</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="text-[11px] uppercase tracking-wider opacity-65 mb-2 font-semibold">Jenis Bambu</div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button data-bamboo="classic" class="bamboo-btn pill-btn pill-active rounded-xl py-1.5 text-[11px] border border-white/10">Kuning</button>
+        <button data-bamboo="aged" class="bamboo-btn pill-btn rounded-xl py-1.5 text-[11px] border border-white/10 bg-white/5">Tua</button>
+        <button data-bamboo="green" class="bamboo-btn pill-btn rounded-xl py-1.5 text-[11px] border border-white/10 bg-white/5">Hijau</button>
+      </div>
+    </div>
+
+    <div class="space-y-3">
+      <div>
+        <div class="flex justify-between text-[11px] mb-1.5">
+          <span class="opacity-75">Kelenturan Joran</span>
+          <span id="bend-val" class="font-medium text-amber-400">20%</span>
+        </div>
+        <input id="bend-slider" type="range" min="0" max="100" value="20" />
+      </div>
+      <div>
+        <div class="flex justify-between text-[11px] mb-1.5">
+          <span class="opacity-75">Panjang Senar</span>
+          <span id="line-val" class="font-medium text-amber-400">1.0x</span>
+        </div>
+        <input id="line-slider" type="range" min="55" max="165" value="100" />
+      </div>
+      <div>
+        <div class="flex justify-between text-[11px] mb-1.5">
+          <span class="opacity-75">Kecepatan Animasi</span>
+          <span id="speed-val" class="font-medium text-amber-400">1.0x</span>
+        </div>
+        <input id="speed-slider" type="range" min="20" max="200" value="100" />
+      </div>
+    </div>
+
+    <div class="pt-1 flex items-center justify-between border-t border-white/10">
+      <span class="text-xs opacity-80">Putar Otomatis</span>
+      <button id="autorotate-btn" class="pill-btn rounded-full px-3 py-1 text-[11px] border border-white/15 bg-white/5">Mati</button>
+    </div>
+  </div>
+
+  <!-- Bottom Action Bar -->
+  <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 max-w-[94vw]">
+    <div id="bottom-bar" class="glass-panel rounded-full p-1.5 flex items-center gap-1 overflow-x-auto scrollbar-none">
+      <button data-mode="idle" class="mode-btn pill-btn pill-active rounded-full px-4 py-2 text-xs whitespace-nowrap border border-transparent">Santai</button>
+      <button data-mode="cast" class="mode-btn pill-btn rounded-full px-4 py-2 text-xs whitespace-nowrap border border-transparent opacity-85 hover:opacity-100">Lempar</button>
+      <button data-mode="strike" class="mode-btn pill-btn rounded-full px-4 py-2 text-xs whitespace-nowrap border border-transparent opacity-85 hover:opacity-100">Strike!</button>
+      <button data-mode="reel" class="mode-btn pill-btn rounded-full px-4 py-2 text-xs whitespace-nowrap border border-transparent opacity-85 hover:opacity-100">Gulung</button>
+      <button data-mode="pose" class="mode-btn pill-btn rounded-full px-4 py-2 text-xs whitespace-nowrap border border-transparent opacity-85 hover:opacity-100">Pose</button>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Scene & Renderer ----------
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#171411');
+    scene.fog = new THREE.Fog('#171411', 12, 30);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 80);
+
+    // ---------- Lighting ----------
+    const hemiLight = new THREE.HemisphereLight('#fff2d6', '#33291f', 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight('#ffe4b5', 1.55);
+    keyLight.position.set(5.5, 8.5, 6.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 26;
+    const sc = 6;
+    keyLight.shadow.camera.left = -sc;
+    keyLight.shadow.camera.right = sc;
+    keyLight.shadow.camera.top = sc;
+    keyLight.shadow.camera.bottom = -sc;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#ffcf86', 0.72);
+    rimLight.position.set(-6, 4.5, -5.5);
+    scene.add(rimLight);
+
+    const fillLight = new THREE.DirectionalLight('#9ab8d8', 0.42);
+    fillLight.position.set(-4, -2, 5);
+    scene.add(fillLight);
+
+    // ---------- Environment Helpers ----------
+    const studioGroup = new THREE.Group();
+    const gridHelper = new THREE.GridHelper(16, 16, '#4a3d2d', '#2b241d');
+    gridHelper.position.y = -3.3;
+    studioGroup.add(gridHelper);
+
+    const studioFloor = new THREE.Mesh(
+      new THREE.CircleGeometry(9, 48),
+      new THREE.MeshStandardMaterial({ color: '#1d1915', roughness: 0.94, metalness: 0.04 })
+    );
+    studioFloor.rotation.x = -Math.PI / 2;
+    studioFloor.position.y = -3.31;
+    studioFloor.receiveShadow = true;
+    studioGroup.add(studioFloor);
+    scene.add(studioGroup);
+
+    // Water environment
+    const waterGroup = new THREE.Group();
+    const waterGeo = new THREE.PlaneGeometry(36, 36, 64, 64);
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: '#1b4754',
+      roughness: 0.14,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.92
+    });
+    const waterPlane = new THREE.Mesh(waterGeo, waterMat);
+    waterPlane.rotation.x = -Math.PI / 2;
+    waterPlane.position.y = -2.45;
+    waterPlane.receiveShadow = true;
+    waterGroup.add(waterPlane);
+
+    const rippleRingMat = new THREE.MeshBasicMaterial({
+      color: '#b8e8f2',
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const ripples = [];
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.24, 36), rippleRingMat.clone());
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = -2.43;
+      waterGroup.add(ring);
+      ripples.push({ mesh: ring, phase: i * 0.33 });
+    }
+    waterGroup.visible = false;
+    scene.add(waterGroup);
+
+    // ---------- Procedural Canvas Textures ----------
+    function makeBambooTexture(variant) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 1024;
+      const ctx = c.getContext('2d');
+
+      const palettes = {
+        classic: { base: '#cca154', light: '#e8c474', dark: '#8d6426', node: '#5c3c16', greenTint: 'rgba(118, 128, 52, 0.18)' },
+        aged:    { base: '#9e7036', light: '#c29252', dark: '#5e3c16', node: '#36200b', greenTint: 'rgba(72, 54, 24, 0.22)' },
+        green:   { base: '#8fa354', light: '#b5c972', dark: '#5a6b2d', node: '#3d4a1b', greenTint: 'rgba(142, 168, 72, 0.20)' }
+      };
+      const p = palettes[variant] || palettes.classic;
+
+      const grad = ctx.createLinearGradient(0, 0, c.width, 0);
+      grad.addColorStop(0.0, p.dark);
+      grad.addColorStop(0.24, p.base);
+      grad.addColorStop(0.46, p.light);
+      grad.addColorStop(0.72, p.base);
+      grad.addColorStop(1.0, p.dark);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Subtle green tint near the thick butt end (bottom of canvas / v near 0)
+      const tintGrad = ctx.createLinearGradient(0, c.height, 0, c.height * 0.6);
+      tintGrad.addColorStop(0, p.greenTint);
+      tintGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = tintGrad;
+      ctx.fillRect(0, 0, c.width, c.height);
+
+      // Longitudinal bamboo fibers
+      for (let i = 0; i < 420; i++) {
+        const x = Math.random() * c.width;
+        const w = 1 + Math.random() * 2.2;
+        ctx.fillStyle = Math.random() > 0.45 ? 'rgba(255, 240, 195, 0.09)' : 'rgba(62, 38, 12, 0.12)';
+        ctx.fillRect(x, 0, w, c.height);
+      }
+
+      // Slight vertical mottling / weathered patches
+      for (let i = 0; i < 65; i++) {
+        const x = Math.random() * c.width;
+        const y = Math.random() * c.height;
+        const rx = 8 + Math.random() * 22;
+        const ry = 20 + Math.random() * 70;
+        const rg = ctx.createRadialGradient(x, y, 1, x, y, ry);
+        rg.addColorStop(0, 'rgba(90, 56, 20, 0.14)');
+        rg.addColorStop(1, 'rgba(90, 56, 20, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Nodal rings painted to align with node T positions
+      const nodeTs = [0.035, 0.145, 0.255, 0.41, 0.575, 0.735, 0.875];
+      nodeTs.forEach((nt) => {
+        const y = (1 - nt) * c.height;
+        const ng = ctx.createLinearGradient(0, y - 16, 0, y + 16);
+        ng.addColorStop(0, 'rgba(0,0,0,0)');
+        ng.addColorStop(0.38, 'rgba(255, 224, 152, 0.24)');
+        ng.addColorStop(0.5, p.node);
+        ng.addColorStop(0.62, 'rgba(42, 26, 8, 0.45)');
+        ng.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = ng;
+        ctx.fillRect(0, y - 16, c.width, 32);
+      });
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      return tex;
+    }
+
+    function makeWoodTexture(baseHex, darkHex, lightHex) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 512, 512);
+
+      for (let i = 0; i < 190; i++) {
+        const x = Math.random() * 512;
+        ctx.strokeStyle = Math.random() > 0.5 ? darkHex : lightHex;
+        ctx.globalAlpha = 0.16 + Math.random() * 0.22;
+        ctx.lineWidth = 1 + Math.random() * 3.5;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.bezierCurveTo(
+          x + (Math.random() - 0.5) * 32, 170,
+          x + (Math.random() - 0.5) * 32, 340,
+          x + (Math.random() - 0.5) * 18, 512
+        );
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeRopeTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#c49d62';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = -256; i < 512; i += 14) {
+        ctx.strokeStyle = '#7e5c2d';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + 256, 256);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#e5c890';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(i + 5, 0);
+        ctx.lineTo(i + 261, 256);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 1);
+      return tex;
+    }
+
+    function makeSpoolLineTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#dfd5be';
+      ctx.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 256; y += 6) {
+        ctx.fillStyle = y % 12 === 0 ? '#f0e8d4' : '#b7aa8f';
+        ctx.fillRect(0, y, 256, 3);
+      }
+      // slight uneven criss-cross strands
+      ctx.strokeStyle = 'rgba(255, 250, 235, 0.55)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 16; i++) {
+        const y = Math.random() * 256;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(256, y + (Math.random() - 0.5) * 28);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function makeBobberTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      // Bottom cream
+      ctx.fillStyle = '#efe2c2';
+      ctx.fillRect(0, 0, 256, 256);
+      // Top reddish-orange cap
+      const topGrad = ctx.createLinearGradient(0, 0, 0, 118);
+      topGrad.addColorStop(0, '#c84b2c');
+      topGrad.addColorStop(1, '#de623d');
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, 256, 112);
+      // Thin dark brown border under red cap
+      ctx.fillStyle = '#6d311c';
+      ctx.fillRect(0, 111, 256, 5);
+      // Middle thin red stripe on cream body
+      ctx.fillStyle = '#d35232';
+      ctx.fillRect(0, 148, 256, 12);
+      // Subtle weathered bottom tip
+      const botGrad = ctx.createLinearGradient(0, 210, 0, 256);
+      botGrad.addColorStop(0, 'rgba(120, 82, 48, 0)');
+      botGrad.addColorStop(1, 'rgba(92, 62, 34, 0.55)');
+      ctx.fillStyle = botGrad;
+      ctx.fillRect(0, 200, 256, 56);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    // ---------- Shared Materials ----------
+    const bambooTextures = {
+      classic: makeBambooTexture('classic'),
+      aged: makeBambooTexture('aged'),
+      green: makeBambooTexture('green')
+    };
+    const bambooMat = new THREE.MeshStandardMaterial({
+      map: bambooTextures.classic,
+      roughness: 0.48,
+      metalness: 0.04
+    });
+
+    const gripWoodMat = new THREE.MeshStandardMaterial({
+      map: makeWoodTexture('#916033', '#523214', '#b8824c'),
+      roughness: 0.68,
+      metalness: 0.05
+    });
+
+    const reelWoodMat = new THREE.MeshStandardMaterial({
+      map: makeWoodTexture('#b8894c', '#6e491e', '#d9ad6d'),
+      roughness: 0.62,
+      metalness: 0.08
+    });
+
+    const ropeMat = new THREE.MeshStandardMaterial({
+      map: makeRopeTexture(),
+      roughness: 0.88,
+      metalness: 0.02
+    });
+
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: '#a3895d',
+      roughness: 0.32,
+      metalness: 0.84
+    });
+
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: '#b7b3a8',
+      roughness: 0.28,
+      metalness: 0.88
+    });
+
+    const lineSpoolMat = new THREE.MeshStandardMaterial({
+      map: makeSpoolLineTexture(),
+      roughness: 0.72,
+      metalness: 0.04
+    });
+
+    const fishingLineMat = new THREE.MeshBasicMaterial({ color: '#ece6d6' });
+
+    const bobberMat = new THREE.MeshStandardMaterial({
+      map: makeBobberTexture(),
+      roughness: 0.34,
+      metalness: 0.08
+    });
+
+    // ---------- Analytical Rod Spine ----------
+    const NODE_TS = [0.035, 0.145, 0.255, 0.41, 0.575, 0.735, 0.875];
+    const GUIDE_TS = [0.43, 0.64, 0.825, 0.992];
+    const ROD_SEGS = 64;
+    const RAD_SEGS = 20;
+
+    function getRodRadius(t) {
+      let r = THREE.MathUtils.lerp(0.175, 0.034, Math.pow(t, 0.78));
+      // Slight raised ridge at bamboo nodes
+      for (let i = 0; i < NODE_TS.length; i++) {
+        const d = Math.abs(t - NODE_TS[i]);
+        if (d < 0.022) {
+          const bump = Math.cos((d / 0.022) * (Math.PI / 2));
+          r += bump * bump * 0.021 * THREE.MathUtils.lerp(1.0, 0.55, t);
+        }
+      }
+      return r;
+    }
+
+    // Rod runs in XY plane from bottom-right (+1.8, -2.1) upward & left (-2.05, +2.65)
+    // `bend` increases curvature gracefully toward the tip
+    function getRodPoint(t, bend, out = new THREE.Vector3()) {
+      const length = 6.2;
+      const baseAngle = THREE.MathUtils.degToRad(114); // pointing up-left like reference
+      // Integrate a smooth quadratic bend curve along the rod
+      const bx = 1.65;
+      const by = -2.25;
+      const straightX = bx + Math.cos(baseAngle) * length * t;
+      const straightY = by + Math.sin(baseAngle) * length * t;
+
+      // Tip deflects further left & down (perpendicular-ish + gravity droop)
+      const curveFactor = Math.pow(Math.max(0, t - 0.12), 2.15);
+      const bendTotal = 0.72 + bend * 2.15;
+      const dx = -curveFactor * bendTotal * 0.88;
+      const dy = -curveFactor * bendTotal * 0.76;
+
+      return out.set(straightX + dx, straightY + dy, 0);
+    }
+
+    function getRodFrame(t, bend) {
+      const eps = 0.004;
+      const p0 = getRodPoint(Math.max(0, t - eps), bend);
+      const p1 = getRodPoint(Math.min(1, t + eps), bend);
+      const tangent = p1.sub(p0).normalize();
+      // Normal pointing toward the underside/left (where reel & guides sit)
+      const normal = new THREE.Vector3(-tangent.y, tangent.x, 0).normalize();
+      const binormal = new THREE.Vector3(0, 0, 1);
+      return { tangent, normal, binormal };
+    }
+
+    // ---------- Fishing Rod Assembly Root ----------
+    const rodRoot = new THREE.Group();
+    scene.add(rodRoot);
+
+    // 1. Hollow Bamboo Rod Lofted Mesh (verified outward winding)
+    const rodGeo = new THREE.BufferGeometry();
+    const rodVerts = new Float32Array((ROD_SEGS + 1) * (RAD_SEGS + 1) * 3);
+    const rodUVs = new Float32Array((ROD_SEGS + 1) * (RAD_SEGS + 1) * 2);
+    const rodIndices = [];
+
+    for (let i = 0; i <= ROD_SEGS; i++) {
+      const v = i / ROD_SEGS;
+      for (let j = 0; j <= RAD_SEGS; j++) {
+        const u = j / RAD_SEGS;
+        const idx = i * (RAD_SEGS + 1) + j;
+        rodUVs[idx * 2] = u;
+        rodUVs[idx * 2 + 1] = v;
+      }
+    }
+    for (let i = 0; i < ROD_SEGS; i++) {
+      for (let j = 0; j < RAD_SEGS; j++) {
+        const a = i * (RAD_SEGS + 1) + j;
+        const b = a + 1;
+        const c = (i + 1) * (RAD_SEGS + 1) + j + 1;
+        const d = (i + 1) * (RAD_SEGS + 1) + j;
+        // Tangent is +i, angle theta wraps right-handedly around tangent -> outward winding:
+        rodIndices.push(a, d, b);
+        rodIndices.push(b, d, c);
+      }
+    }
+    rodGeo.setAttribute('position', new THREE.BufferAttribute(rodVerts, 3));
+    rodGeo.setAttribute('uv', new THREE.BufferAttribute(rodUVs, 2));
+    rodGeo.setIndex(rodIndices);
+
+    const rodMesh = new THREE.Mesh(rodGeo, bambooMat);
+    rodMesh.castShadow = true;
+    rodMesh.receiveShadow = true;
+    rodRoot.add(rodMesh);
+
+    // Dark inner recess at hollow butt end + rim ring
+    const buttCapGroup = new THREE.Group();
+    const innerHole = new THREE.Mesh(
+      new THREE.CircleGeometry(0.132, 20),
+      new THREE.MeshStandardMaterial({ color: '#24180c', roughness: 0.95 })
+    );
+    innerHole.rotation.x = Math.PI / 2;
+    innerHole.position.y = -0.005;
+    buttCapGroup.add(innerHole);
+
+    const buttRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.155, 0.024, 10, 22),
+      bambooMat
+    );
+    buttRim.rotation.x = Math.PI / 2;
+    buttCapGroup.add(buttRim);
+    rodRoot.add(buttCapGroup);
+
+    // Tip cap
+    const tipCap = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), bambooMat);
+    rodRoot.add(tipCap);
+
+    // Helper: create a wrapped rope lashing band around local Y axis
+    function createLashingBand(radius, turns = 3, ropeR = 0.024, tiltSpread = 0.015) {
+      const grp = new THREE.Group();
+      const totalH = turns * ropeR * 1.55;
+      for (let i = 0; i < turns; i++) {
+        const y = -totalH / 2 + i * ropeR * 1.55 + ropeR * 0.78;
+        const torus = new THREE.Mesh(new THREE.TorusGeometry(radius, ropeR, 10, 24), ropeMat);
+        torus.rotation.x = Math.PI / 2 + (i % 2 === 0 ? tiltSpread : -tiltSpread);
+        torus.position.y = y;
+        torus.castShadow = true;
+        grp.add(torus);
+      }
+      return grp;
+    }
+
+    // 2. Butt & Grip Lashings + Darker Handle Sleeve
+    const buttLash = createLashingBand(0.172, 2, 0.026, 0.02);
+    rodRoot.add(buttLash);
+
+    const gripSleeve = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.145, 0.162, 0.68, 20),
+      gripWoodMat
+    );
+    gripSleeve.castShadow = true;
+    rodRoot.add(gripSleeve);
+
+    const lowerMountLash = createLashingBand(0.162, 4, 0.025, 0.03);
+    rodRoot.add(lowerMountLash);
+
+    const upperMountLash = createLashingBand(0.152, 4, 0.025, -0.03);
+    rodRoot.add(upperMountLash);
+
+    // 3. Rustic Wooden Drum Reel Assembly
+    const reelAnchor = new THREE.Group();
+    rodRoot.add(reelAnchor);
+
+    // Mounting foot connecting reel to bamboo grip
+    const mountFoot = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.11), brassMat);
+    mountFoot.position.set(0.12, 0, 0);
+    mountFoot.castShadow = true;
+    reelAnchor.add(mountFoot);
+
+    // Reel body frame bracket
+    const reelBracket = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.24, 14), brassMat);
+    reelBracket.rotation.z = Math.PI / 2;
+    reelBracket.position.set(-0.08, 0, 0);
+    reelAnchor.add(reelBracket);
+
+    // Rotating spool + wooden flanges + crank handle
+    const reelSpinGroup = new THREE.Group();
+    reelSpinGroup.position.set(-0.34, 0, 0.02);
+    reelAnchor.add(reelSpinGroup);
+
+    const spoolWidth = 0.28;
+    const flangeR = 0.44;
+    const flangeGeo = new THREE.CylinderGeometry(flangeR, flangeR, 0.048, 32);
+    flangeGeo.rotateX(Math.PI / 2);
+
+    // Back wooden flange
+    const backFlange = new THREE.Mesh(flangeGeo, reelWoodMat);
+    backFlange.position.z = -spoolWidth / 2;
+    backFlange.castShadow = true;
+    backFlange.receiveShadow = true;
+    reelSpinGroup.add(backFlange);
+
+    // Front wooden flange
+    const frontFlange = new THREE.Mesh(flangeGeo, reelWoodMat);
+    frontFlange.position.z = spoolWidth / 2;
+    frontFlange.castShadow = true;
+    frontFlange.receiveShadow = true;
+    reelSpinGroup.add(frontFlange);
+
+    // Rim bevels around wooden flanges
+    const rimGeo = new THREE.TorusGeometry(flangeR - 0.012, 0.018, 10, 32);
+    const frontRim = new THREE.Mesh(rimGeo, gripWoodMat);
+    frontRim.position.z = spoolWidth / 2 + 0.014;
+    reelSpinGroup.add(frontRim);
+    const backRim = new THREE.Mesh(rimGeo, gripWoodMat);
+    backRim.position.z = -spoolWidth / 2 - 0.014;
+    reelSpinGroup.add(backRim);
+
+    // Coiled white/cream fishing line spool
+    const lineCoreGeo = new THREE.CylinderGeometry(0.32, 0.32, spoolWidth - 0.02, 28);
+    lineCoreGeo.rotateX(Math.PI / 2);
+    const lineCore = new THREE.Mesh(lineCoreGeo, lineSpoolMat);
+    reelSpinGroup.add(lineCore);
+
+    // Dark recessed weight-relief holes on front wooden flange (matching reference)
+    const holeMat = new THREE.MeshStandardMaterial({ color: '#472c12', roughness: 0.9 });
+    const holeGeo = new THREE.CylinderGeometry(0.056, 0.056, 0.014, 16);
+    holeGeo.rotateX(Math.PI / 2);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.35;
+      const hole = new THREE.Mesh(holeGeo, holeMat);
+      hole.position.set(Math.cos(a) * 0.24, Math.sin(a) * 0.24, spoolWidth / 2 + 0.022);
+      reelSpinGroup.add(hole);
+    }
+
+    // Central axle boss
+    const axleGeo = new THREE.CylinderGeometry(0.078, 0.088, spoolWidth + 0.14, 18);
+    axleGeo.rotateX(Math.PI / 2);
+    const axle = new THREE.Mesh(axleGeo, brassMat);
+    reelSpinGroup.add(axle);
+
+    // Crank arm + wooden knob handle on front plate
+    const crankArm = new THREE.Group();
+    crankArm.position.set(0, 0, spoolWidth / 2 + 0.068);
+    reelSpinGroup.add(crankArm);
+
+    const armBar = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.44, 0.036), reelWoodMat);
+    armBar.position.set(0, -0.18, 0);
+    armBar.castShadow = true;
+    crankArm.add(armBar);
+
+    const armHub = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.048, 16), reelWoodMat);
+    armHub.rotation.x = Math.PI / 2;
+    crankArm.add(armHub);
+
+    // Turned wooden knob extending forward
+    const knobPts = [
+      new THREE.Vector2(0.001, 0),
+      new THREE.Vector2(0.042, 0.01),
+      new THREE.Vector2(0.036, 0.06),
+      new THREE.Vector2(0.054, 0.16),
+      new THREE.Vector2(0.046, 0.22),
+      new THREE.Vector2(0.001, 0.24)
+    ];
+    const knobGeo = new THREE.LatheGeometry(knobPts, 16);
+    knobGeo.rotateX(Math.PI / 2);
+    const knob = new THREE.Mesh(knobGeo, gripWoodMat);
+    knob.position.set(0, -0.37, 0.01);
+    knob.castShadow = true;
+    crankArm.add(knob);
+
+    // 4. Rope-Lashed Line Guides (3 along shaft + 1 tip eye)
+    const guideGroups = [];
+    GUIDE_TS.forEach((gt, idx) => {
+      const grp = new THREE.Group();
+      const r = getRodRadius(gt);
+      const isTip = idx === GUIDE_TS.length - 1;
+
+      if (!isTip) {
+        const lash = createLashingBand(r + 0.012, 3, 0.018, idx % 2 === 0 ? 0.035 : -0.035);
+        grp.add(lash);
+      }
+
+      const ringR = isTip ? 0.078 : THREE.MathUtils.lerp(0.145, 0.095, idx / 2);
+      const stemLen = isTip ? 0.09 : ringR + r + 0.04;
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.016, 0.02, stemLen, 8),
+        brassMat
+      );
+      stem.rotation.z = Math.PI / 2;
+      stem.position.set(isTip ? -0.045 : -(r + 0.04), 0, 0);
+      grp.add(stem);
+
+      const eye = new THREE.Mesh(
+        new THREE.TorusGeometry(ringR, 0.016, 10, 22),
+        brassMat
+      );
+      eye.rotation.x = Math.PI / 2;
+      eye.position.set(-(r + ringR + (isTip ? 0.02 : 0.05)), 0, 0);
+      eye.castShadow = true;
+      grp.add(eye);
+
+      rodRoot.add(grp);
+      guideGroups.push({
+        group: grp,
+        t: gt,
+        eyeLocalOffset: new THREE.Vector3(-(r + ringR + (isTip ? 0.02 : 0.05)), 0, 0)
+      });
+    });
+
+    // 5. Bobber (Pelampung) & Barbed Fishhook (Mata Kail)
+    const bobberGroup = new THREE.Group();
+    const bobberProfile = [
+      new THREE.Vector2(0.001, -0.34),
+      new THREE.Vector2(0.028, -0.32),
+      new THREE.Vector2(0.032, -0.22),
+      new THREE.Vector2(0.068, -0.17),
+      new THREE.Vector2(0.135, -0.06),
+      new THREE.Vector2(0.148, 0.04),
+      new THREE.Vector2(0.125, 0.14),
+      new THREE.Vector2(0.066, 0.21),
+      new THREE.Vector2(0.032, 0.25),
+      new THREE.Vector2(0.026, 0.34),
+      new THREE.Vector2(0.001, 0.36)
+    ];
+    const bobberBody = new THREE.Mesh(new THREE.LatheGeometry(bobberProfile, 24), bobberMat);
+    bobberBody.castShadow = true;
+    bobberGroup.add(bobberBody);
+
+    // Rope tie rings on bobber stem
+    const bobTopTie = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.011, 8, 16), ropeMat);
+    bobTopTie.rotation.x = Math.PI / 2;
+    bobTopTie.position.y = 0.26;
+    bobberGroup.add(bobTopTie);
+
+    const bobBotTie = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.011, 8, 16), ropeMat);
+    bobBotTie.rotation.x = Math.PI / 2;
+    bobBotTie.position.y = -0.25;
+    bobberGroup.add(bobBotTie);
+
+    // Small metal hook eyelet & barbed hook below bobber
+    const hookLeader = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.009, 0.009, 0.22, 8),
+      fishingLineMat
+    );
+    hookLeader.position.y = -0.44;
+    bobberGroup.add(hookLeader);
+
+    const hookGroup = new THREE.Group();
+    hookGroup.position.y = -0.56;
+    const hookEye = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.012, 8, 16), steelMat);
+    hookGroup.add(hookEye);
+
+    const hookCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.02, 0),
+      new THREE.Vector3(0, -0.20, 0),
+      new THREE.Vector3(-0.025, -0.29, 0),
+      new THREE.Vector3(-0.105, -0.30, 0),
+      new THREE.Vector3(-0.155, -0.22, 0),
+      new THREE.Vector3(-0.142, -0.115, 0)
+    ]);
+    const hookShank = new THREE.Mesh(new THREE.TubeGeometry(hookCurve, 28, 0.018, 10, false), steelMat);
+    hookShank.castShadow = true;
+    hookGroup.add(hookShank);
+
+    // Hook point tip
+    const hookPoint = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.085, 10), steelMat);
+    hookPoint.position.set(-0.136, -0.095, 0);
+    hookPoint.rotation.z = -0.18;
+    hookGroup.add(hookPoint);
+
+    // Tiny barb
+    const barb = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.055, 8), steelMat);
+    barb.position.set(-0.118, -0.15, 0);
+    barb.rotation.z = 2.45;
+    hookGroup.add(barb);
+
+    bobberGroup.add(hookGroup);
+    scene.add(bobberGroup);
+
+    // 6. Dynamic Fishing Line (updated every frame from reel -> guides -> tip -> bobber)
+    const lineSegCount = 64;
+    const linePositions = new Float32Array((lineSegCount + 1) * 3);
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
+    const fishingLine = new THREE.Line(lineGeo, fishingLineMat);
+    scene.add(fishingLine);
+
+    // ---------- Helper: Orient a group along the rod frame ----------
+    function applyRodFrameTransform(obj, t, bend, localOffsetX = 0, localOffsetY = 0, localOffsetZ = 0) {
+      const p = getRodPoint(t, bend);
+      const { tangent, normal, binormal } = getRodFrame(t, bend);
+      // Local Y = tangent, Local X = normal, Local Z = binormal
+      const m = new THREE.Matrix4().makeBasis(normal, tangent, binormal);
+      obj.quaternion.setFromRotationMatrix(m);
+      obj.position.copy(p)
+        .addScaledVector(normal, localOffsetX)
+        .addScaledVector(tangent, localOffsetY)
+        .addScaledVector(binormal, localOffsetZ);
+    }
+
+    // ---------- Update Lofted Rod Mesh ----------
+    const tmpP = new THREE.Vector3();
+    function updateRodGeometry(bend) {
+      const posAttr = rodGeo.attributes.position;
+      const arr = posAttr.array;
+
+      for (let i = 0; i <= ROD_SEGS; i++) {
+        const t = i / ROD_SEGS;
+        getRodPoint(t, bend, tmpP);
+        const { normal, binormal } = getRodFrame(t, bend);
+        const r = getRodRadius(t);
+
+        for (let j = 0; j <= RAD_SEGS; j++) {
+          const theta = (j / RAD_SEGS) * Math.PI * 2;
+          const cx = Math.cos(theta) * r;
+          const cz = Math.sin(theta) * r;
+          const idx = (i * (RAD_SEGS + 1) + j) * 3;
+          arr[idx]     = tmpP.x + normal.x * cx + binormal.x * cz;
+          arr[idx + 1] = tmpP.y + normal.y * cx + binormal.y * cz;
+          arr[idx + 2] = tmpP.z + normal.z * cx + binormal.z * cz;
+        }
+      }
+      posAttr.needsUpdate = true;
+      rodGeo.computeVertexNormals();
+
+      // Update caps & bindings
+      applyRodFrameTransform(buttCapGroup, 0.0, bend);
+      applyRodFrameTransform(tipCap, 1.0, bend);
+      applyRodFrameTransform(buttLash, 0.036, bend);
+      applyRodFrameTransform(gripSleeve, 0.165, bend);
+      applyRodFrameTransform(lowerMountLash, 0.125, bend);
+      applyRodFrameTransform(upperMountLash, 0.235, bend);
+      applyRodFrameTransform(reelAnchor, 0.18, bend, -0.145, 0, 0);
+
+      guideGroups.forEach((g) => {
+        applyRodFrameTransform(g.group, g.t, bend);
+      });
+    }
+
+    // ---------- Orbit Camera (Damped + Touch Pinch) ----------
+    const camState = {
+      targetTheta: 0.24,
+      targetPhi: 1.46,
+      targetRadius: 8.6,
+      theta: 0.24,
+      phi: 1.46,
+      radius: 8.6,
+      target: new THREE.Vector3(-0.35, 0.05, 0)
+    };
+    const defaultCam = { theta: 0.24, phi: 1.46, radius: 8.6 };
+
+    let isDragging = false;
+    let lastX = 0, lastY = 0;
+    let pinchDist = null;
+    const dom = renderer.domElement;
+
+    dom.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging || pinchDist !== null) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      camState.targetTheta -= dx * 0.0065;
+      camState.targetPhi = THREE.MathUtils.clamp(camState.targetPhi - dy * 0.0065, 0.22, Math.PI - 0.18);
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    dom.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      camState.targetRadius = THREE.MathUtils.clamp(camState.targetRadius + e.deltaY * 0.005, 3.4, 16);
+    }, { passive: false });
+
+    dom.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        isDragging = false;
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchDist = Math.hypot(dx, dy);
+      }
+    }, { passive: true });
+    dom.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchDist !== null) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const d = Math.hypot(dx, dy);
+        camState.targetRadius = THREE.MathUtils.clamp(camState.targetRadius - (d - pinchDist) * 0.018, 3.4, 16);
+        pinchDist = d;
+      }
+    }, { passive: true });
+    dom.addEventListener('touchend', () => { pinchDist = null; }, { passive: true });
+
+    dom.addEventListener('dblclick', () => resetCamera());
+    function resetCamera() {
+      camState.targetTheta = defaultCam.theta;
+      camState.targetPhi = defaultCam.phi;
+      camState.targetRadius = defaultCam.radius;
+    }
+
+    // ---------- App State & UI Wiring ----------
+    let mode = 'idle';
+    let bgMode = 'dark';
+    let autoRotate = false;
+    let paused = false;
+    let baseBend = 0.20;
+    let lineScale = 1.0;
+    let animSpeed = 1.0;
+    let simTime = 0;
+
+    const bobberPos = new THREE.Vector3(-2.3, 0.9, 0);
+    const bobberVel = new THREE.Vector3();
+
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    const bgBtns = document.querySelectorAll('.bg-btn');
+    const bambooBtns = document.querySelectorAll('.bamboo-btn');
+    const drawer = document.getElementById('controls-drawer');
+    const titlePill = document.getElementById('title-pill');
+    const bottomBar = document.getElementById('bottom-bar');
+    const resetBtn = document.getElementById('reset-cam-btn');
+    const toggleControlsBtn = document.getElementById('toggle-controls-btn');
+    const modeSubtitle = document.getElementById('mode-subtitle');
+
+    const subtitles = {
+      idle: 'Mode Santai • Ayunan pelampung lembut',
+      cast: 'Mode Lempar • Ayunan lempar & tarik senar',
+      strike: 'Strike! • Ikan menyambar & joran melengkung',
+      reel: 'Mode Gulung • Ril kayu berputar naik-turun',
+      pose: 'Pose Klasik • Sudut pamer referensi'
+    };
+
+    modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        mode = btn.dataset.mode;
+        modeBtns.forEach((b) => b.classList.toggle('pill-active', b === btn));
+        modeSubtitle.textContent = subtitles[mode] || subtitles.idle;
+      });
+    });
+
+    function applyBackground(next) {
+      bgMode = next;
+      bgBtns.forEach((b) => b.classList.toggle('pill-active', b.dataset.bg === bgMode));
+
+      const isLight = bgMode === 'light';
+      [drawer, titlePill, bottomBar, resetBtn, toggleControlsBtn].forEach((el) => {
+        el.classList.toggle('glass-panel-light', isLight);
+      });
+
+      if (bgMode === 'dark') {
+        scene.background.set('#171411');
+        scene.fog.color.set('#171411');
+        studioGroup.visible = true;
+        waterGroup.visible = false;
+        hemiLight.intensity = 0.85;
+        keyLight.intensity = 1.55;
+      } else if (bgMode === 'water') {
+        scene.background.set('#13242b');
+        scene.fog.color.set('#13242b');
+        studioGroup.visible = false;
+        waterGroup.visible = true;
+        hemiLight.intensity = 1.0;
+        keyLight.intensity = 1.45;
+      } else {
+        scene.background.set('#ece5d8');
+        scene.fog.color.set('#ece5d8');
+        studioGroup.visible = true;
+        waterGroup.visible = false;
+        hemiLight.intensity = 1.05;
+        keyLight.intensity = 1.35;
+      }
+      studioFloor.material.color.set(isLight ? '#dfd6c7' : '#1d1915');
+    }
+    bgBtns.forEach((btn) => btn.addEventListener('click', () => applyBackground(btn.dataset.bg)));
+
+    bambooBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const v = btn.dataset.bamboo;
+        bambooBtns.forEach((b) => b.classList.toggle('pill-active', b === btn));
+        bambooMat.map = bambooTextures[v];
+        bambooMat.needsUpdate = true;
+      });
+    });
+
+    toggleControlsBtn.addEventListener('click', () => drawer.classList.toggle('hidden-drawer'));
+    resetBtn.addEventListener('click', resetCamera);
+
+    const bendSlider = document.getElementById('bend-slider');
+    const bendVal = document.getElementById('bend-val');
+    bendSlider.addEventListener('input', () => {
+      baseBend = bendSlider.value / 100;
+      bendVal.textContent = `${bendSlider.value}%`;
+    });
+
+    const lineSlider = document.getElementById('line-slider');
+    const lineVal = document.getElementById('line-val');
+    lineSlider.addEventListener('input', () => {
+      lineScale = lineSlider.value / 100;
+      lineVal.textContent = `${lineScale.toFixed(1)}x`;
+    });
+
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+    speedSlider.addEventListener('input', () => {
+      animSpeed = speedSlider.value / 100;
+      speedVal.textContent = `${animSpeed.toFixed(1)}x`;
+    });
+
+    const autoBtn = document.getElementById('autorotate-btn');
+    autoBtn.addEventListener('click', () => {
+      autoRotate = !autoRotate;
+      autoBtn.textContent = autoRotate ? 'Aktif' : 'Mati';
+      autoBtn.classList.toggle('pill-active', autoRotate);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        paused = !paused;
+      } else if (e.key === 'r' || e.key === 'R') {
+        resetCamera();
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ---------- Reusable Vectors for Animation ----------
+    const vSpool = new THREE.Vector3();
+    const vGuides = guideGroups.map(() => new THREE.Vector3());
+    const vTargetBobber = new THREE.Vector3();
+    const vTmp = new THREE.Vector3();
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(clock.getDelta(), 0.05);
+      const dt = paused ? 0 : rawDt * animSpeed;
+      simTime += dt;
+
+      // Mode-driven motion parameters
+      let dynamicBend = baseBend;
+      let rodPitch = 0;
+      let rodRoll = 0;
+      let dynamicLineLen = 1.48 * lineScale;
+      let reelAngularVel = 0;
+      let tautLine = false;
+
+      if (mode === 'idle') {
+        dynamicBend = baseBend + Math.sin(simTime * 1.4) * 0.035;
+        rodRoll = Math.sin(simTime * 1.1) * 0.025;
+        reelAngularVel = 0;
+      } else if (mode === 'cast') {
+        const cycle = (simTime * 0.65) % 1;
+        if (cycle < 0.35) {
+          // Backswing windup
+          const k = Math.sin((cycle / 0.35) * Math.PI * 0.5);
+          rodRoll = -k * 0.42;
+          dynamicBend = baseBend + k * 0.22;
+        } else if (cycle < 0.55) {
+          // Whip forward cast
+          const k = (cycle - 0.35) / 0.20;
+          rodRoll = THREE.MathUtils.lerp(-0.42, 0.28, k * k);
+          dynamicBend = baseBend + Math.sin(k * Math.PI) * 0.48;
+          dynamicLineLen = THREE.MathUtils.lerp(1.48, 2.55, k) * lineScale;
+          reelAngularVel = -9.5;
+        } else {
+          // Settle back
+          const k = (cycle - 0.55) / 0.45;
+          rodRoll = THREE.MathUtils.lerp(0.28, 0, k);
+          dynamicBend = baseBend + Math.sin(k * Math.PI) * 0.08;
+          dynamicLineLen = THREE.MathUtils.lerp(2.55, 1.48, k) * lineScale;
+          reelAngularVel = 2.6;
+        }
+      } else if (mode === 'strike') {
+        const tug = Math.max(0, Math.sin(simTime * 7.2)) * 0.22 + Math.sin(simTime * 13.5) * 0.09;
+        dynamicBend = Math.min(1.18, baseBend + 0.58 + tug);
+        rodRoll = Math.sin(simTime * 6.5) * 0.065;
+        rodPitch = Math.cos(simTime * 8.1) * 0.025;
+        dynamicLineLen = (1.92 + Math.sin(simTime * 7.0) * 0.14) * lineScale;
+        reelAngularVel = 7.8;
+        tautLine = true;
+      } else if (mode === 'reel') {
+        const wave = (Math.sin(simTime * 1.15) + 1) * 0.5;
+        dynamicLineLen = THREE.MathUtils.lerp(0.75, 2.35, wave) * lineScale;
+        reelAngularVel = Math.cos(simTime * 1.15) > 0 ? -6.2 : 6.2;
+        dynamicBend = baseBend + 0.08 + (1 - wave) * 0.08;
+      } else if (mode === 'pose') {
+        dynamicBend = baseBend;
+        rodRoll = 0;
+        rodPitch = 0;
+      }
+
+      rodRoot.rotation.z = rodRoll;
+      rodRoot.rotation.x = rodPitch;
+      reelSpinGroup.rotation.z += reelAngularVel * dt;
+
+      updateRodGeometry(dynamicBend);
+      rodRoot.updateMatrixWorld(true);
+
+      // Compute world positions of reel spool exit and line guides
+      vSpool.set(0, 0.30, 0.0);
+      reelSpinGroup.localToWorld(vSpool);
+
+      guideGroups.forEach((g, idx) => {
+        vGuides[idx].copy(g.eyeLocalOffset);
+        g.group.localToWorld(vGuides[idx]);
+      });
+
+      const vTip = vGuides[vGuides.length - 1];
+
+      // Bobber target & damped pendulum physics
+      if (mode === 'pose') {
+        vTargetBobber.set(vTip.x - 0.18, vTip.y - dynamicLineLen, vTip.z);
+        bobberPos.copy(vTargetBobber);
+        bobberVel.set(0, 0, 0);
+        bobberGroup.rotation.set(0, 0, 0.08);
+      } else if (mode === 'strike') {
+        vTargetBobber.set(
+          vTip.x - 0.42 + Math.sin(simTime * 8.3) * 0.14,
+          vTip.y - dynamicLineLen + Math.cos(simTime * 11.2) * 0.09,
+          vTip.z + Math.sin(simTime * 5.7) * 0.18
+        );
+        bobberPos.lerp(vTargetBobber, Math.min(1, dt * 12));
+        bobberGroup.rotation.set(
+          Math.sin(simTime * 9.5) * 0.25,
+          simTime * 0.8,
+          Math.cos(simTime * 8.8) * 0.28
+        );
+      } else {
+        const swayX = Math.sin(simTime * 1.45) * 0.14 + (mode === 'cast' ? -rodRoll * 1.35 : 0);
+        const swayZ = Math.cos(simTime * 1.15) * 0.10;
+        vTargetBobber.set(vTip.x + swayX, vTip.y - dynamicLineLen, vTip.z + swayZ);
+
+        // Spring-damper physics
+        const stiffness = mode === 'cast' ? 36 : 18;
+        const damping = 5.4;
+        vTmp.subVectors(vTargetBobber, bobberPos).multiplyScalar(stiffness);
+        bobberVel.addScaledVector(vTmp, Math.max(dt, 0.008));
+        bobberVel.multiplyScalar(Math.exp(-damping * Math.max(dt, 0.008)));
+        bobberPos.addScaledVector(bobberVel, Math.max(dt, 0.008));
+
+        // Constrain distance to tip so line stays connected
+        vTmp.subVectors(bobberPos, vTip);
+        const dist = vTmp.length();
+        const maxDist = dynamicLineLen * 1.15;
+        if (dist > maxDist && dist > 0.001) {
+          bobberPos.copy(vTip).addScaledVector(vTmp, maxDist / dist);
+        }
+
+        bobberGroup.rotation.z = THREE.MathUtils.clamp(-bobberVel.x * 0.18 + 0.05, -0.55, 0.55);
+        bobberGroup.rotation.x = THREE.MathUtils.clamp(bobberVel.z * 0.18, -0.45, 0.45);
+      }
+
+      // Bobber top eyelet sits at +0.34 in bobberGroup local Y
+      bobberGroup.position.copy(bobberPos);
+      const bobberTopWorld = new THREE.Vector3(0, 0.34, 0);
+      bobberGroup.updateMatrixWorld(true);
+      bobberGroup.localToWorld(bobberTopWorld);
+
+      // Build fishing line curve: spool -> guides -> tip -> curved drop -> bobber top
+      const dropMid1 = new THREE.Vector3().lerpVectors(vTip, bobberTopWorld, 0.35);
+      const dropMid2 = new THREE.Vector3().lerpVectors(vTip, bobberTopWorld, 0.72);
+      if (!tautLine) {
+        const slack = mode === 'pose' ? 0.24 : 0.18;
+        dropMid1.x -= slack * 0.85;
+        dropMid1.y += slack * 0.35;
+        dropMid2.x -= slack * 0.45;
+      }
+
+      const linePoints = [vSpool, ...vGuides, dropMid1, dropMid2, bobberTopWorld];
+      const lineCurve = new THREE.CatmullRomCurve3(linePoints, false, 'catmullrom', 0.22);
+      const sampled = lineCurve.getPoints(lineSegCount);
+      const lArr = lineGeo.attributes.position.array;
+      for (let i = 0; i <= lineSegCount; i++) {
+        lArr[i * 3]     = sampled[i].x;
+        lArr[i * 3 + 1] = sampled[i].y;
+        lArr[i * 3 + 2] = sampled[i].z;
+      }
+      lineGeo.attributes.position.needsUpdate = true;
+
+      // Animate water surface & ripples when Tepi Air is active
+      if (waterGroup.visible) {
+        const wp = waterGeo.attributes.position;
+        for (let i = 0; i < wp.count; i++) {
+          const x = wp.getX(i);
+          const y = wp.getY(i);
+          wp.setZ(i, Math.sin(x * 0.5 + simTime * 1.4) * 0.045 + Math.cos(y * 0.45 + simTime * 1.1) * 0.045);
+        }
+        wp.needsUpdate = true;
+
+        const rSpeed = mode === 'strike' ? 1.45 : 0.45;
+        ripples.forEach((rp) => {
+          const p = (simTime * rSpeed + rp.phase) % 1;
+          rp.mesh.position.x = bobberPos.x;
+          rp.mesh.position.z = bobberPos.z;
+          const s = 0.6 + p * (mode === 'strike' ? 4.8 : 2.6);
+          rp.mesh.scale.set(s, s, 1);
+          rp.mesh.material.opacity = (1 - p) * (mode === 'strike' ? 0.65 : 0.28);
+        });
+      }
+
+      // Camera damping & auto-rotate
+      if (autoRotate && !isDragging) {
+        camState.targetTheta += rawDt * 0.35;
+      }
+      const damp = 1 - Math.exp(-8 * rawDt);
+      camState.theta += (camState.targetTheta - camState.theta) * damp;
+      camState.phi += (camState.targetPhi - camState.phi) * damp;
+      camState.radius += (camState.targetRadius - camState.radius) * damp;
+
+      camera.position.set(
+        camState.target.x + camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta),
+        camState.target.y + camState.radius * Math.cos(camState.phi),
+        camState.target.z + camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta)
+      );
+      camera.lookAt(camState.target);
+
+      renderer.render(scene, camera);
+    }
+
+    // Initial render
+    updateRodGeometry(baseBend);
+    animate();
+  </script>
+</body>
+</html>
